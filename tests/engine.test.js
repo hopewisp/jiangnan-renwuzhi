@@ -198,7 +198,7 @@ test('配额是最少：填 8 至少 8 个，多出来的人不被赶走', () =>
   app.state.quotas = { yingtian: { 制作: 8 } };
   const c = catCounts(app, app.computeRuleAssignment(), '制作');
   assert.ok(c.yingtian >= 8, `应天制作 ${c.yingtian} 人，应不少于 8`);
-  assert.equal(Object.values(c).reduce((s, n) => s + n, 0), 61);
+  assert.equal(Object.values(c).reduce((s, n) => s + n, 0), 67);
 });
 
 test('名额已满后不再限制人数，只能留在本府的人也算数', () => {
@@ -214,8 +214,8 @@ test('名额已满后不再限制人数，只能留在本府的人也算数', ()
 test('兼项的人同时算进两类名额', () => {
   const app = loadApp().app;
   app.state.ruleChecked.quota = true;
-  // 默认布局下苏州制作 11、探险 10，两个数里都有钟馗（制作 + 探险）：两格都已满足，谁都不用动
-  app.state.quotas = { suzhou: { 制作: 11, 探险: 10 } };
+  // 默认布局下苏州制作 12、探险 10，两个数里都有钟馗（制作 + 探险）：两格都已满足，谁都不用动
+  app.state.quotas = { suzhou: { 制作: 12, 探险: 10 } };
   const base = baseAssignment(app);
   assert.equal(base['钟馗'], 'suzhou');
   assert.deepEqual(plain(app.computeRuleAssignment()), plain(base));
@@ -333,14 +333,14 @@ test('应用后的提示：未凑满', () => {
 test('暂住的人不占配额名额：配额只数按规则排进来的人', () => {
   const app = loadApp().app;
   app.state.ruleChecked.quota = true;
-  app.state.quotas = { yingtian: { 理财: 3 } };   // 默认布局下应天有 2 个理财
+  app.state.quotas = { yingtian: { 理财: 5 } };   // 默认布局下应天有 4 个理财
   app.state.stays['金鲤'] = 'yingtian';   // 金鲤、谈允贤都是理财，原在苏州
   app.state.stays['谈允贤'] = 'yingtian';
   applyLike(app);
   const yingtian = app.customEightVols.find(v => v.id === 'yingtian').figures.map(f => f.name);
   const stayed = n => app.state.stays[n] === 'yingtian';
   const cai = n => app.NODES[n].cats.includes('理财');
-  assert.deepEqual(yingtian.filter(n => cai(n) && !stayed(n)).length, 3);
+  assert.deepEqual(yingtian.filter(n => cai(n) && !stayed(n)).length, 5);
   assert.deepEqual(yingtian.filter(n => cai(n) && stayed(n)).length, 2);
   const eff = app.effectiveQuotas(app.state.appliedQuotas, app.state.appliedChecked);
   assert.equal(app.quotaIssueText(eff, app.customEightVols), '');
