@@ -1,0 +1,57 @@
+# 推送版本号标签（v1.0.0 / 1.0.0 均可）：构建 dist/ → 打包 zip → 创建 GitHub Release 并附上产物；也可在 Actions 页面手动运行（仅产出 artifact）
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - '[0-9]*'
+  workflow_dispatch:
+
+# 创建 Release 并上传附件需要写权限
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Build and package
+        run: python -I scripts/build.py --zip "jiangnan-renwuzhi-${GITHUB_REF_NAME}.zip"
+
+      # 非 tag 触发（手动运行）不发布 Release，产物保留为 artifact 供下载验证
+      - name: Upload artifact
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: jiangnan-renwuzhi-${{ github.ref_name }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ZIP: dist/jiangnan-renwuzhi-${{ github.ref_name }}.zip
+        run: |
+          cat > notes.md <<EOF
+          ## 使用方法
+          1. 下载附件 jiangnan-renwuzhi-${TAG}.zip 并解压
+          2. 双击解压目录中的 index.html 即可在浏览器中打开，无需安装、无需联网
+          3. portraits/ 文件夹需与 index.html 保持同级，请勿单独移动
+          EOF
+          # 重复运行时向已有 Release 覆盖上传，否则新建
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$ZIP" --title "江南人物志 $TAG" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          fi

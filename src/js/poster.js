@@ -2,6 +2,9 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 立绘根路径由 index.html 注入（开发时为 public/，构建后与页面同级），数据中只保存相对路径 */
+const ASSET_BASE = window.ASSET_BASE || '';
+const imgSrc = n => (n && n.img) ? ASSET_BASE + n.img : '';
 
 const NAME_RE = new RegExp('(' + Object.keys(DATA.nodes).sort((a, b) => b.length - a.length).join('|') + ')', 'g');
 function highlightNames(text) {
@@ -451,7 +454,7 @@ function figureHTML(f, lived) {
   return `<div class="fig${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}" data-name="${esc(f.name)}" data-section="${f.sectionIndex}" style="left:${(f.x - 75).toFixed(1)}px;top:${f.y.toFixed(1)}px">
     <button class="fig-main" type="button" data-name="${esc(f.name)}" aria-label="查看${esc(f.name)}">
       <span class="fig-art">
-        <img src="${esc(n.img)}" alt="${esc(f.name)}" draggable="false">
+        <img src="${esc(imgSrc(n))}" alt="${esc(f.name)}" draggable="false">
       </span>
       <span class="fig-name">${esc(f.name)}${tier ? `<i class="tier t-${esc(tier)}">${esc(tier)}</i>` : ''}</span>
       <span class="fig-cap">${esc(n.epithet || '')}</span>
@@ -506,7 +509,7 @@ function mapSectionHTML(sec, si, nLived) {
     const nd = NODES[n.name]; const lv = state.lived.has(n.name); const ow = state.owned.has(n.name);
     return `<div class="map-node${lv ? ' is-lived' : ''}${ow ? ' is-owned' : ''}" data-map-name="${esc(n.name)}" style="left:${n.left}px;top:${n.top}px">
       <button class="map-main" type="button" data-map-name="${esc(n.name)}" title="${esc(n.name)} · ${esc(nd.epithet || '')}">
-        <span class="map-art"><img src="${esc(nd.img)}" alt="${esc(n.name)}" draggable="false"></span>
+        <span class="map-art"><img src="${esc(imgSrc(nd))}" alt="${esc(n.name)}" draggable="false"></span>
         <span class="map-name">${esc(n.name)}</span>
       </button>
       <span class="map-actions">
@@ -571,7 +574,7 @@ function pairPersonHTML(f) {
   const ow = state.owned.has(f.name);
   return `<div class="pair-person${lv ? ' is-lived' : ''}${ow ? ' is-owned' : ''}" data-person="${esc(f.name)}">
     <button class="pair-main" type="button" data-pair-name="${esc(f.name)}" title="${esc(f.name)} · ${esc(n.epithet || '')}">
-      <span class="pair-art"><img src="${esc(n.img)}" alt="${esc(f.name)}" draggable="false"></span>
+      <span class="pair-art"><img src="${esc(imgSrc(n))}" alt="${esc(f.name)}" draggable="false"></span>
       <span class="pair-name">${esc(f.name)}</span>
     </button>
     <span class="pair-actions">
@@ -1803,7 +1806,7 @@ function renderStaySectionHTML(city, inNames) {
     return `<div class="stay-card${lv ? ' is-lived' : ''}${ow ? ' is-owned' : ''}" data-stay-name="${esc(name)}">
       <span class="stay-badge">暂住：${esc(city.meta.name)}</span>
       <button class="stay-main" type="button" data-stay-open="${esc(name)}" title="${esc(name)} · ${esc(n.epithet || '')}">
-        <span class="stay-art"><img src="${esc(n.img)}" alt="${esc(name)}" draggable="false"></span>
+        <span class="stay-art"><img src="${esc(imgSrc(n))}" alt="${esc(name)}" draggable="false"></span>
         <span class="stay-name">${esc(name)}${tier}</span>
         <span class="stay-sub">原属 ${esc(orig ? orig.meta.name : '')} · ${esc(n.epithet || '')}</span>
         <span class="stay-rel">${relText}</span>
@@ -2058,7 +2061,7 @@ function renderDrawer() {
     const stayCity = stayId ? CITY_BY_ID[stayId] : null;
     d.innerHTML = `<button class="drawer-close" type="button" data-close-drawer>✕</button>${backHtml}
       <div class="drawer-head">
-        <img src="${esc(n.img)}" alt="${esc(name)}">
+        <img src="${esc(imgSrc(n))}" alt="${esc(name)}">
         <div>
           <h3>${esc(name)}</h3>
           <p class="ep">${esc(n.epithet || '')}</p>
@@ -2098,7 +2101,7 @@ function renderDrawer() {
           const isCross = state.mode === 'eight' ? (effCityId(other) !== effCityId(name)) : !!e.cross;
           return `<div class="rel-row">
             <button class="rel-row-main" type="button" data-goto-node="${esc(other)}">
-              <img src="${esc(o.img)}" alt="${esc(other)}">
+              <img src="${esc(imgSrc(o))}" alt="${esc(other)}">
               <span><span class="rel-label">${esc(e.label)}${isCross ? ' · 跨府' : ''}</span><span class="rel-type">${TYPE_LABEL[e.type]} · ${esc(other)}</span></span>
             </button>
             <button class="rel-note-btn" type="button" data-goto-edge="${e.id}" title="查看关系考释">释</button>
@@ -2111,9 +2114,9 @@ function renderDrawer() {
     d.innerHTML = `<button class="drawer-close" type="button" data-close-drawer>✕</button>${backHtml}
       <div class="drawer-head"><div><h3>${esc(e.label)}</h3><p class="ep">${TYPE_LABEL[e.type]}${e.cross ? ' · 跨府关系' : ''}</p></div></div>
       <div class="edge-people">
-        <button type="button" data-goto-node="${esc(e.a)}"><img src="${esc(a.img)}" alt="${esc(e.a)}">${esc(e.a)}</button>
+        <button type="button" data-goto-node="${esc(e.a)}"><img src="${esc(imgSrc(a))}" alt="${esc(e.a)}">${esc(e.a)}</button>
         <span class="op">↔</span>
-        <button type="button" data-goto-node="${esc(e.b)}"><img src="${esc(b.img)}" alt="${esc(e.b)}">${esc(e.b)}</button>
+        <button type="button" data-goto-node="${esc(e.b)}"><img src="${esc(imgSrc(b))}" alt="${esc(e.b)}">${esc(e.b)}</button>
       </div>
       ${formatEdgeNote(e.note || '')}
       <h4>关系性质</h4>
@@ -2126,7 +2129,7 @@ function renderDrawer() {
           return `<div class="edge-intro-card is-collapsed">
             <div class="edge-intro-top">
               <button class="edge-intro-head" type="button" data-toggle-intro="${esc(n)}" aria-expanded="false" title="点击展开 / 收起 ${esc(n)} 的介绍与故事">
-                <img src="${esc(nd.img || '')}" alt="${esc(n)}">
+                <img src="${esc(imgSrc(nd))}" alt="${esc(n)}">
                 <span class="edge-intro-meta"><b>${esc(n)}</b></span>
                 <span class="edge-intro-arrow" aria-hidden="true">▾</span>
               </button>
@@ -2189,7 +2192,7 @@ function renderSearch(q) {
   const ownedOnlyActive = ownedOnlyDisplay();
   const hits = Object.values(NODES).filter(n => n.name.includes(kw) && (!ownedOnlyActive || state.owned.has(n.name))).slice(0, 12);
   drop.innerHTML = hits.length ? hits.map(n => `<button class="search-item" type="button" data-name="${esc(n.name)}">
-      <img src="${esc(n.img)}" alt="" style="height:34px;width:auto;max-width:34px;object-fit:contain">
+      <img src="${esc(imgSrc(n))}" alt="" style="height:34px;width:auto;max-width:34px;object-fit:contain">
       <span><span class="s-name">${esc(n.name)}</span><span class="s-sub">${esc(cityLabelFor(n.name))} · ${NODE_TYPE_LABEL[n.type] || ''} · ${esc(n.epithet || '')}</span></span>
     </button>`).join('') : '<div class="search-empty">没有找到匹配的人物</div>';
   drop.classList.add('is-open');

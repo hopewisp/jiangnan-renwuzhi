@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="《江南百景图》江南人物志长卷海报：收入游戏当前版本 258 位居民，配官方立绘、谱系连线与关系考释；支持全人物总卷 / 九府分卷切换、入住与拥有标记、暂住州府、规则拖拽重排与关系名称开关。">
 <title>江南百景图 · 江南人物志（长卷海报）</title>
-<link rel="stylesheet" href="styles/poster.css">
+<link rel="stylesheet" href="src/styles/poster.css">
 </head>
 <body>
 <header class="topbar">
@@ -51,7 +51,9 @@
 <div class="drawer-mask" id="drawerMask"></div>
 <aside class="drawer" id="drawer" aria-live="polite"></aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="data/app-data.js"></script>
-<script src="scripts/poster.js"></script>
+<!-- 立绘根路径：开发入口位于项目根目录，立绘在 public/ 下；构建时 scripts/build.py 会把它改写为与产物同级的 portraits/ -->
+<script>window.ASSET_BASE = 'public/';</script>
+<script src="src/data/app-data.js"></script>
+<script src="src/js/poster.js"></script>
 </body>
 </html>

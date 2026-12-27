@@ -1,44 +1,105 @@
 # 江南人物志
 
-《江南百景图》人物关系与九府分配图谱（全人物总卷 + 九府分卷）。
+[![Release](https://img.shields.io/github/v/release/hopewisp/jiangnan-renwuzhi?label=Release)](https://github.com/hopewisp/jiangnan-renwuzhi/releases)
+
+《江南百景图》人物关系与九府分配图谱：收录游戏当前版本 **258 位居民**，配官方立绘、谱系连线与关系考释。纯静态单页，**无需安装、无需联网**，下载解压即可使用。
+
+![全人物总卷首屏](docs/screenshots/overview.png)
+
+## 功能特性
+
+- **两种视图**：「全人物总卷」按题材分模块纵览全部居民；「九府分卷」按州府成卷，附各府天赋统计。模块可展开 / 收起。
+- **人物关系图谱**：史实、传说·文学、游戏改编三类关系连线，可按类型筛选、开关关系名称；悬停人物高亮其关系，点击连线查看关系考释。
+- **人物详情**：点击人物查看名号与身份、五围属性、生平与天赋、全部人物关系。
+- **入住 / 拥有标记**：悬停即可标记“已入住”“已拥有”，顶栏实时统计，支持“只看已入住 / 已拥有”。
+- **九府分配规则**：12 条规则可勾选、拖拽排序，一键重排九府分卷；支持已解锁州府与各府入住上限。
+- **暂住州府**：把人物临时安排到其他州府，仅调整本地显示，不改动原始分配。
+- **搜索**：按姓名即时搜索，结果带立绘与所属州府。
+- **本地保存与导入导出**：所有标记与设置保存在浏览器本地，可导出 JSON 备份或迁移到其他设备。
+
+## 界面预览
+
+| 九府分卷 · 应天府 | 人物详情 |
+| :---: | :---: |
+| ![九府分卷](docs/screenshots/volume.png) | ![人物详情](docs/screenshots/character.png) |
+| **九府分配规则** | **搜索人物** |
+| ![分配规则](docs/screenshots/rules.png) | ![搜索人物](docs/screenshots/search.png) |
+
+## 下载使用
+
+1. 到 [Releases](https://github.com/hopewisp/jiangnan-renwuzhi/releases) 下载最新版的 `jiangnan-renwuzhi-<版本号>.zip`
+2. 解压到任意目录
+3. 双击 `index.html`，用浏览器打开即可
+
+> - `portraits/`（人物立绘）必须与 `index.html` 保持同级，请勿单独移动。
+> - 入住 / 拥有等个人数据保存在当前浏览器本地；清除浏览器数据或更换设备前，请在「导入 / 导出」中导出备份。
 
 ## 目录结构
 
-```
+```text
 jiangnan-renwuzhi/
-├─ index.html          开发入口（引用 styles / scripts / data 外部文件）
-├─ styles/poster.css   样式
-├─ scripts/poster.js   交互与渲染逻辑
-├─ data/app-data.js    数据（RULE_META 规则数据 + LORE 游戏内介绍/故事 + DATA 人物关系数据）
-├─ jnbj_assets/        258 张人物立绘 cXXX.png
-├─ build.py            合并脚本：生成最终单文件 HTML
-├─ 江南人物志.html     最终成品（与 jnbj_assets 同级，可直接双击打开）
-└─ README.md
+├── index.html               开发入口：双击即可预览
+├── src/                     源码
+│   ├── styles/poster.css    样式
+│   ├── js/poster.js         交互与渲染逻辑
+│   └── data/app-data.js     数据：RULE_META 分配规则元数据 + LORE 人物介绍/故事 + DATA 人物与关系
+├── public/
+│   └── portraits/           258 张人物立绘 cXXX.png，构建时原样拷贝
+├── scripts/
+│   └── build.py             构建脚本：内联源码 → dist/，可打包 zip
+├── docs/screenshots/        README 截图
+├── .github/workflows/       CI：推送 tag 自动构建并发布 Release
+├── dist/                    构建产物（已加入 .gitignore，不入库）
+└── README.md
 ```
 
-## 开发方式
+## 本地开发
 
-1. 直接双击 `index.html` 即可预览（通过 `scripts` / `data` 外链加载，避免本地 `file://` fetch JSON 跨域限制；立绘直接读取同目录 `jnbj_assets/`）。
+目录按 Vite 等主流前端项目的惯例组织：根目录 `index.html` 是开发入口，直接引用 `src/` 下的样式、脚本和数据；立绘放在 `public/`，开发时通过 `index.html` 中的 `window.ASSET_BASE = 'public/'` 定位，构建时由脚本改写为与页面同级。
+
+1. 无需安装依赖，直接双击 `index.html` 即可预览（数据以 `<script>` 外链加载而非 fetch，不受 `file://` 跨域限制）。
 2. 日常修改：
-   - 样式 → `styles/poster.css`
-   - 交互 → `scripts/poster.js`
-   - 数据 → `data/app-data.js`
-3. 修改完成后在项目目录执行构建，生成最终单文件：
+   - 样式 → `src/styles/poster.css`
+   - 交互 → `src/js/poster.js`
+   - 数据 → `src/data/app-data.js`（立绘路径写相对产物根目录的 `portraits/cXXX.png`）
+   - 立绘 → `public/portraits/`
+3. 如需通过本地服务器访问（可选）：
+
+   ```bash
+   python -m http.server 8080
+   ```
+
+   然后打开 <http://127.0.0.1:8080/>。
+
+## 构建与发布
+
+构建只依赖 Python 3.8+ 标准库，无需 Node：
 
 ```bash
-python -I build.py
+python -I scripts/build.py                      # 输出 dist/（index.html + portraits/）
+python -I scripts/build.py --zip                # 另外打包为 dist/jiangnan-renwuzhi.zip
+python -I scripts/build.py --out D:/somewhere   # 自定义输出目录
 ```
 
 构建脚本会：
-- 将 `styles/poster.css` 内联进 `<style>`；
-- 将 `data/app-data.js` 内联进 `<script>`；
-- 将 `scripts/poster.js` 内联进 `<script>`；
-- 输出到项目根目录 `江南人物志.html`（图片仍引用同级 `jnbj_assets/`）。
 
-可选自定义输出路径：
+- 将 `src/styles/poster.css`、`src/data/app-data.js`、`src/js/poster.js` 内联进 `index.html`；
+- 把 `public/` 原样拷贝到输出目录，使产物自包含、可离线打开；
+- 自检页面引用的每张立绘都已存在于产物中，缺任何一张则构建失败；
+- 使用 `--zip` 时，把产物打包为带同名顶层目录的 zip（如 `jiangnan-renwuzhi-1.0.0.zip` 解压得到 `jiangnan-renwuzhi-1.0.0/`）。
+
+### 自动发布
+
+推送版本号形式的 tag（`1.0.0`、`v1.0.0` 均可）会触发 [release.yml](.github/workflows/release.yml)：自动构建、打包，并创建 GitHub Release 附上 zip 产物。
 
 ```bash
-python -I build.py --out D:/somewhere/江南人物志.html
+git tag -a 1.0.0 -m "江南人物志 1.0.0"
+git push origin 1.0.0
 ```
 
-> 注意：自定义输出时，若输出文件不在项目根目录，仍需保证其同级有 `jnbj_assets/` 目录，否则立绘无法加载。
+也可以在 Actions 页面手动运行该 workflow，产物以 artifact 形式提供，不会创建 Release。
+
+## 说明
+
+- 人物、关系与介绍内容依据《江南百景图》当前版本游戏内角色图鉴整理，仅供参考，以游戏内实际为准。
+- 人物立绘等素材版权归游戏官方所有；本项目为玩家自发整理的非商业资料，如有不当请联系删除。
