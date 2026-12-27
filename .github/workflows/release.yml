@@ -1,11 +1,10 @@
-# 推送版本号标签（v1.0.0 / 1.0.0 均可）：构建 dist/ → 打包 zip → 创建 GitHub Release 并附上产物；也可在 Actions 页面手动运行（仅产出 artifact）
+# 推送 v* 标签：构建 dist/ → 打包 zip → 创建 GitHub Release 并附上产物；也可在 Actions 页面手动运行（仅产出 artifact）
 name: Release
 
 on:
   push:
     tags:
       - 'v*'
-      - '[0-9]*'
   workflow_dispatch:
 
 # 创建 Release 并上传附件需要写权限

@@ -27,7 +27,7 @@
 
 ## 下载使用
 
-1. 到 [Releases](https://github.com/hopewisp/jiangnan-renwuzhi/releases) 下载最新版的 `jiangnan-renwuzhi-<版本号>.zip`
+1. 到 [Releases](https://github.com/hopewisp/jiangnan-renwuzhi/releases) 下载最新版的 `jiangnan-renwuzhi-vX.Y.Z.zip`
 2. 解压到任意目录
 3. 双击 `index.html`，用浏览器打开即可
 
@@ -86,15 +86,15 @@ python -I scripts/build.py --out D:/somewhere   # 自定义输出目录
 - 将 `src/styles/poster.css`、`src/data/app-data.js`、`src/js/poster.js` 内联进 `index.html`；
 - 把 `public/` 原样拷贝到输出目录，使产物自包含、可离线打开；
 - 自检页面引用的每张立绘都已存在于产物中，缺任何一张则构建失败；
-- 使用 `--zip` 时，把产物打包为带同名顶层目录的 zip（如 `jiangnan-renwuzhi-1.0.0.zip` 解压得到 `jiangnan-renwuzhi-1.0.0/`）。
+- 使用 `--zip` 时，把产物打包为带同名顶层目录的 zip（如 `jiangnan-renwuzhi-v1.0.0.zip` 解压得到 `jiangnan-renwuzhi-v1.0.0/`）。
 
 ### 自动发布
 
-推送版本号形式的 tag（`1.0.0`、`v1.0.0` 均可）会触发 [release.yml](.github/workflows/release.yml)：自动构建、打包，并创建 GitHub Release 附上 zip 产物。
+推送 `v` 开头的 tag 会触发 [release.yml](.github/workflows/release.yml)：自动构建、打包，并创建 GitHub Release 附上 zip 产物。
 
 ```bash
-git tag -a 1.0.0 -m "江南人物志 1.0.0"
-git push origin 1.0.0
+git tag -a v1.0.0 -m "江南人物志 v1.0.0"
+git push origin v1.0.0
 ```
 
 也可以在 Actions 页面手动运行该 workflow，产物以 artifact 形式提供，不会创建 Release。
