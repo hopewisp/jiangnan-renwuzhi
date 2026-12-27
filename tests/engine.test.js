@@ -308,7 +308,7 @@ test('填写时的提示：超过入住上限、某类名额不够', () => {
   assert.match(app.quotaDraftWarnText(), /「制作」共 63 人，各府配额合计只有 50 个名额，至少 13 人无处可去/);
 });
 
-test('应用后的提示：未凑满、超出（含暂住）', () => {
+test('应用后的提示：未凑满', () => {
   const app = loadApp().app;
   app.state.ruleChecked.quota = true;
   app.state.quotas = { yingtian: { 制作: 8 }, songjiang: { 理财: 99 } };
@@ -317,16 +317,36 @@ test('应用后的提示：未凑满、超出（含暂住）', () => {
   assert.match(app.quotaIssueText(eff, app.customEightVols), /未凑满：松江 理财 \d+\/99/);
   assert.doesNotMatch(app.quotaIssueText(eff, app.customEightVols), /应天 制作/);
   assert.match(app.computeRulesStatusText(), /天赋配额：1 处未凑满/);
+});
 
-  const other = loadApp().app;
-  other.state.ruleChecked.quota = true;
-  other.state.quotas = { yingtian: { 制作: 1 } };
-  other.state.stays['李煜'] = 'yingtian';
-  other.state.stays['苏轼'] = 'yingtian';
-  applyLike(other);
-  const eff2 = other.effectiveQuotas(other.state.appliedQuotas, other.state.appliedChecked);
-  assert.equal(other.quotaIssueText(eff2, other.customEightVols), '超出：应天 制作 3/1（含暂住 2 人）');
-  assert.match(other.computeRulesStatusText(), /天赋配额：1 处超出/);
+test('暂住的人不占配额名额：配额只数按规则排进来的人', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 2 } };
+  app.state.stays['李煜'] = 'yingtian';   // 李煜、苏轼都是制作
+  app.state.stays['苏轼'] = 'yingtian';
+  applyLike(app);
+  const yingtian = app.customEightVols.find(v => v.id === 'yingtian').figures.map(f => f.name);
+  const stayed = n => app.state.stays[n] === 'yingtian';
+  const zuo = n => app.NODES[n].cats.includes('制作');
+  assert.deepEqual(yingtian.filter(n => zuo(n) && !stayed(n)).length, 2);
+  assert.deepEqual(yingtian.filter(n => zuo(n) && stayed(n)).length, 2);
+  const eff = app.effectiveQuotas(app.state.appliedQuotas, app.state.appliedChecked);
+  assert.equal(app.quotaIssueText(eff, app.customEightVols), '');
+  assert.match(app.computeRulesStatusText(), /天赋配额已满足/);
+});
+
+test('暂住占着入住上限：配额合计加上暂住超过上限时提示并标红', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.cityCaps = { yingtian: 10 };
+  app.state.quotas = { yingtian: { 制作: 8, 农务: 2 } };   // 合计 10，正好等于上限
+  assert.equal(app.quotaDraftWarnText(), '');
+  assert.doesNotMatch(app.quotaRowSumHTML('yingtian'), /is-over/);
+  app.state.stays['李煜'] = 'yingtian';
+  app.state.stays['苏轼'] = 'yingtian';
+  assert.equal(app.quotaDraftWarnText(), '应天配额合计 10 人、暂住 2 人，共 12 人，超过入住上限 10 人。');
+  assert.match(app.quotaRowSumHTML('yingtian'), /is-over/);
 });
 
 test('配额全部满足时状态行显示「天赋配额已满足」，面板不再列问题', () => {
