@@ -17,7 +17,7 @@
 - 配额问题只提示、不拦截；入住上限原有的拦截保持不变。
 - 暂住在重排时固定；「仅按已拥有分配」勾选时，未拥有者的暂住不生效。
 - 提示文案逐字使用设计文档「提示」一节的文字。
-- 测试命令：`node --test tests/`（仓库根目录，Node ≥ 18）。语法检查：`node --check src/js/poster.js`。
+- 测试命令：`node --test tests/engine.test.js`（仓库根目录，Node ≥ 18）。语法检查：`node --check src/js/poster.js`。
 - 本机 Git Bash 控制台不是 UTF-8：中文内容用 Read 工具看文件确认，不靠终端输出。
 - 现有未提交改动：「各府入住上限改为可勾选规则」已在工作区里（`poster.js`、`poster.css`、`README.md`）。提交与否、何时提交由用户决定，执行到提交步骤前先问。
 
@@ -164,8 +164,8 @@ test('默认精调分配等于「默认府 + 建筑限定」', () => {
 
 - [ ] **Step 3: 跑测试**
 
-Run: `node --test tests/`
-Expected: `# pass 1`，`# fail 0`。
+Run: `node --test tests/engine.test.js`
+Expected: `ℹ pass 1`，`ℹ fail 0`。
 
 - [ ] **Step 4: 提交**
 
@@ -298,8 +298,8 @@ test('关闭弹窗未应用时，配额草稿还原为已应用的值', () => {
 
 - [ ] **Step 2: 跑测试，确认失败**
 
-Run: `node --test tests/`
-Expected: 新增的 8 个里 5 个失败（`quota` 为 `undefined`、`normalizeRuleOrder` 的结果不含 quota、`effectiveQuotas` 不是函数等）；「天赋配额的勾选不影响…」「状态行…」「关闭弹窗未应用时…」这三个通过。`# pass 4`。
+Run: `node --test tests/engine.test.js`
+Expected: 新增的 8 个里 5 个失败（`quota` 为 `undefined`、`normalizeRuleOrder` 的结果不含 quota、`effectiveQuotas` 不是函数等）；「天赋配额的勾选不影响…」「状态行…」「关闭弹窗未应用时…」这三个通过。`ℹ pass 4`。
 
 - [ ] **Step 3: 常量与默认顺序**
 
@@ -551,8 +551,8 @@ function rebuildAppliedVolumes() {
 
 - [ ] **Step 14: 跑测试**
 
-Run: `node --test tests/` 与 `node --check src/js/poster.js`
-Expected: `# pass 9`，`# fail 0`。
+Run: `node --test tests/engine.test.js` 与 `node --check src/js/poster.js`
+Expected: `ℹ pass 9`，`ℹ fail 0`。
 
 - [ ] **Step 15: 提交**
 
@@ -627,8 +627,8 @@ test('暂住的人计入入住上限，且不会被上限挪走', () => {
 
 - [ ] **Step 2: 跑测试，确认失败**
 
-Run: `node --test tests/`
-Expected: 5 个新测试里 4 个失败（丽娘仍回应天 / 绍兴，李煜、白居易被挪走或没固定）；「『仅按已拥有分配』下…」通过。`# pass 10`。
+Run: `node --test tests/engine.test.js`
+Expected: 5 个新测试里 4 个失败（丽娘仍回应天 / 绍兴，李煜、白居易被挪走或没固定）；「『仅按已拥有分配』下…」通过。`ℹ pass 10`。
 
 - [ ] **Step 3: 固定暂住的人**
 
@@ -681,8 +681,8 @@ Expected: 5 个新测试里 4 个失败（丽娘仍回应天 / 绍兴，李煜�
 
 - [ ] **Step 5: 跑测试**
 
-Run: `node --test tests/`
-Expected: `# pass 14`，`# fail 0`。
+Run: `node --test tests/engine.test.js`
+Expected: `ℹ pass 14`，`ℹ fail 0`。
 
 - [ ] **Step 6: 提交**
 
@@ -764,8 +764,8 @@ test('入住上限挪人时不会把配额名额挤爆', () => {
 
 - [ ] **Step 2: 跑测试，确认失败**
 
-Run: `node --test tests/`
-Expected: 4 个新测试全部失败（配额还没参与打分：应天仍是 13 个制作等）。`# pass 14`。
+Run: `node --test tests/engine.test.js`
+Expected: 4 个新测试全部失败（配额还没参与打分：应天仍是 13 个制作等）。`ℹ pass 14`。
 
 - [ ] **Step 3: 计数与统一移动**
 
@@ -927,8 +927,8 @@ Expected: 4 个新测试全部失败（配额还没参与打分：应天仍是 1
 
 - [ ] **Step 7: 跑测试**
 
-Run: `node --test tests/`
-Expected: `# pass 18`，`# fail 0`。
+Run: `node --test tests/engine.test.js`
+Expected: `ℹ pass 18`，`ℹ fail 0`。
 
 - [ ] **Step 8: 提交**
 
@@ -1018,8 +1018,8 @@ test('配额排在关系之后时，关系都在本府的人不会被挤走', ()
 
 - [ ] **Step 2: 跑测试，确认失败**
 
-Run: `node --test tests/`
-Expected: 4 个新测试里 3 个失败：两个 `settleQuota`（不是函数），以及「只有涉及配额的人移动」的末尾断言（默认精调时常规迭代没跑，应天仍是 13）；「配额排在关系之后时…」通过。`# pass 19`。
+Run: `node --test tests/engine.test.js`
+Expected: 4 个新测试里 3 个失败：两个 `settleQuota`（不是函数），以及「只有涉及配额的人移动」的末尾断言（默认精调时常规迭代没跑，应天仍是 13）；「配额排在关系之后时…」通过。`ℹ pass 19`。
 
 - [ ] **Step 3: 顶层 settleQuota**
 
@@ -1130,8 +1130,8 @@ function settleQuota(ctx) {
 
 - [ ] **Step 6: 跑测试**
 
-Run: `node --test tests/`
-Expected: `# pass 22`，`# fail 0`。
+Run: `node --test tests/engine.test.js`
+Expected: `ℹ pass 22`，`ℹ fail 0`。
 
 - [ ] **Step 7: 提交**
 
@@ -1221,8 +1221,8 @@ test('配额全部满足时状态行显示「天赋配额已满足」，问题�
 
 - [ ] **Step 2: 跑测试，确认失败**
 
-Run: `node --test tests/`
-Expected: 3 个新测试失败（函数不存在）；`# pass 22`。
+Run: `node --test tests/engine.test.js`
+Expected: 3 个新测试失败（函数不存在）；`ℹ pass 22`。
 
 - [ ] **Step 3: 提示函数**
 
@@ -1329,8 +1329,8 @@ function computeRulesStatusText() {
 
 - [ ] **Step 6: 跑测试**
 
-Run: `node --test tests/`
-Expected: `# pass 25`，`# fail 0`。
+Run: `node --test tests/engine.test.js`
+Expected: `ℹ pass 25`，`ℹ fail 0`。
 
 - [ ] **Step 7: 提交**
 
@@ -1395,8 +1395,8 @@ test('合计超过入住上限时标红', () => {
 
 - [ ] **Step 2: 跑测试，确认失败**
 
-Run: `node --test tests/`
-Expected: 3 个新测试失败；`# pass 25`。
+Run: `node --test tests/engine.test.js`
+Expected: 3 个新测试失败；`ℹ pass 25`。
 
 - [ ] **Step 3: 规则条目**
 
@@ -1531,8 +1531,8 @@ function refreshQuotaPanel() {
 
 - [ ] **Step 8: 跑测试与语法检查**
 
-Run: `node --test tests/` 与 `node --check src/js/poster.js`
-Expected: `# pass 28`，`# fail 0`。
+Run: `node --test tests/engine.test.js` 与 `node --check src/js/poster.js`
+Expected: `ℹ pass 28`，`ℹ fail 0`。
 
 - [ ] **Step 9: 提交**
 
@@ -1583,8 +1583,8 @@ test('暂住小标：暂住且落在暂住的府时显示', () => {
 
 - [ ] **Step 2: 跑测试，确认失败**
 
-Run: `node --test tests/`
-Expected: 「暂住小标」失败（没有 `stay-tag`）；「应用后改暂住…」通过（Task 2 之后暂住已是引擎输入）。`# pass 29`。
+Run: `node --test tests/engine.test.js`
+Expected: 「暂住小标」失败（没有 `stay-tag`）；「应用后改暂住…」通过（Task 2 之后暂住已是引擎输入）。`ℹ pass 29`。
 
 - [ ] **Step 3: 改暂住后立即重排**
 
@@ -1651,8 +1651,8 @@ ${isStay ? '<i class="stay-tag" title="手动暂住：重排时固定在此府�
 
 - [ ] **Step 6: 跑测试**
 
-Run: `node --test tests/` 与 `node --check src/js/poster.js`
-Expected: `# pass 30`，`# fail 0`。
+Run: `node --test tests/engine.test.js` 与 `node --check src/js/poster.js`
+Expected: `ℹ pass 30`，`ℹ fail 0`。
 
 - [ ] **Step 7: 提交**
 
@@ -1700,7 +1700,7 @@ git commit -m "feat: stays act as pins with live reassignment and a badge"
 4. 运行测试（只测分配引擎等纯逻辑，不参与构建，需 Node 18+）：
 
    ```bash
-   node --test tests/
+   node --test tests/engine.test.js
    ```
 ```
 
@@ -1708,9 +1708,9 @@ git commit -m "feat: stays act as pins with live reassignment and a badge"
 
 - [ ] **Step 2: 全量验证**
 
-Run: `node --test tests/ && node --check src/js/poster.js && python -I scripts/build.py --out "%TEMP%/jnrz-dist-check"`
+Run: `node --test tests/engine.test.js && node --check src/js/poster.js && python -I scripts/build.py --out "%TEMP%/jnrz-dist-check"`
 （Git Bash 下用 `"$TEMP/jnrz-dist-check"`。）
-Expected: `# pass 30`、`# fail 0`；语法检查无输出；构建输出 `built … 258 portraits referenced, all present`。
+Expected: `ℹ pass 30`、`ℹ fail 0`；语法检查无输出；构建输出 `built … 258 portraits referenced, all present`。
 
 - [ ] **Step 3: 浏览器实际操作**
 
