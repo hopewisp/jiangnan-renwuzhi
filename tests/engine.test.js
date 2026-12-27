@@ -473,7 +473,7 @@ test('建筑表数据：全量 128 条，天赋点名 57 条带标记', () => {
   assert.equal(app.BUILDINGS.filter(b => b.talent).length, 57);
   const cnt = {};
   app.BUILDINGS.forEach(b => { cnt[b.cat] = (cnt[b.cat] || 0) + 1; });
-  assert.deepEqual(plain(cnt), { 农务: 24, 制作: 46, 商业: 44, 其他: 1, 场所: 13 });
+  assert.deepEqual(plain(cnt), { 农务: 24, 制作: 46, 商业: 44, 场所: 14 });
   const tong = app.BUILDINGS.find(b => b.name === '铜矿');
   assert.deepEqual(plain(tong), { cat: '农务', name: '铜矿', cities: ['苏州', '杭州', '徽州', '扬州', '绍兴', '宁波'], talent: false });
 });
@@ -484,7 +484,7 @@ test('建筑筛选：按类别、按可用州府数（不超过 / 正好）', ()
   f.cat = '农务'; f.op = 'any';
   assert.equal(app.filterBuildings().length, 24);
   f.cat = '场所';
-  assert.equal(app.filterBuildings().length, 13);
+  assert.equal(app.filterBuildings().length, 14);
   f.cat = 'all'; f.op = 'max'; f.n = 2;
   const le2 = app.filterBuildings();
   assert.equal(le2.length, app.BUILDINGS.filter(b => b.cities.length <= 2).length);

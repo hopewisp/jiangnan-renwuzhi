@@ -1031,7 +1031,7 @@ let RULES_HTML = `<div class="rules-box">
           <label class="rule-subitem"><input type="checkbox" data-rule-check="toushi"><span><b>投食槽类特殊去重</b>：史立清、燕阿紫、钟驰、邓远鹄、桃朵儿、高优 6 位投食槽类角色，每府至多安排 1 人。</span></label>
         </div>
         <details class="rule-detail building-detail"><summary>查看全部建筑可用州府</summary>
-          <p class="rule-sub">全部建筑与可建造州府（来源：《江南百景图_建筑州府对照表》）；<b class="bt-mark">●</b> 表示有居民天赋点名、分配规则会用到的建筑；「场所」是游戏玩法地点（码头、商行、漕运等），也参与天赋建筑限定。</p>
+          <p class="rule-sub">全部建筑与可建造州府（来源：《江南百景图_建筑州府对照表》）；<b class="bt-mark">●</b> 表示有居民天赋点名、分配规则会用到的建筑；「场所」是游戏里的玩法地点和特殊场所（码头、商行、漕运、宅邸等），也参与天赋建筑限定。</p>
           <div class="bt-filters"></div>
           <div class="bt-count"></div>
           <table class="rule-table bt-table"><thead><tr><th>类别</th><th>建筑</th><th>可用州府</th><th>州府数</th></tr></thead><tbody></tbody></table>
@@ -1068,7 +1068,7 @@ let RULES_HTML = `<div class="rules-box">
 /* ---------- 全部建筑可用州府表（可筛选） ---------- */
 // 数据来自 window.BUILDINGS：附件《江南百景图_建筑州府对照表》+ 天赋点名的场所 / 书局；talent=true 表示有居民天赋点名
 const BUILDINGS = window.BUILDINGS || [];
-const BT_CATS = ['农务', '制作', '商业', '其他', '场所'];
+const BT_CATS = ['农务', '制作', '商业', '场所'];
 const buildingFilter = { cat: 'all', op: 'any', n: 2 };   // op: any 不限 / max 不超过 n 个 / eq 正好 n 个
 function filterBuildings() {
   return BUILDINGS.filter(b => {
