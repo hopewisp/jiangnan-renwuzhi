@@ -660,3 +660,15 @@ img{max-width:100%}
 .cap-clear{border:0;background:transparent;color:var(--cinnabar);font-size:11px;cursor:pointer;padding:1px 4px;border-radius:4px}
 .cap-clear:hover{background:rgba(165,62,47,.08)}
 .cap-warn{margin-top:4px;font-size:10.5px;color:var(--cinnabar);font-family:var(--font-sans);line-height:1.5}
+
+/* 天赋配额（规则条目内的表格） */
+.quota-panel{margin:7px 0 2px;padding:8px 9px 6px;border:1px solid rgba(83,64,39,.14);border-radius:7px;background:rgba(250,244,230,.55)}
+.quota-table{width:100%;border-collapse:collapse;font-family:var(--font-sans);font-size:11px;line-height:1.4}
+.quota-table th,.quota-table td{padding:2px 3px;text-align:center}
+.quota-table thead th{color:var(--muted);font-weight:600;font-size:10.5px;border-bottom:1px solid rgba(83,64,39,.18);padding-bottom:3px}
+.quota-table tbody th{color:var(--ink2);font-weight:400;text-align:left;white-space:nowrap}
+.quota-table td input{width:100%;min-width:0;box-sizing:border-box;border:1px solid rgba(83,64,39,.16);border-radius:5px;background:#fffdf7;font-size:11px;font-family:var(--font-sans);text-align:center;color:var(--ink);outline:none;padding:2px 3px}
+.quota-table td input:focus{border-color:var(--cinnabar)}
+.quota-table .quota-sum{color:var(--muted);font-variant-numeric:tabular-nums}
+.quota-table .quota-sum.is-over{color:var(--cinnabar);font-weight:700}
+.quota-warn{margin-top:4px;font-size:10.5px;color:var(--cinnabar);font-family:var(--font-sans);line-height:1.5}

@@ -1009,6 +1009,13 @@ let RULES_HTML = `<div class="rules-box">
           <div class="cap-warn" id="capWarn"></div>
         </div>
       </li>
+      <li data-rule="quota"><i>4</i><b>天赋配额</b>：为各州府设定五类天赋各要几个人；填了 N 的格子重排后正好 N 人，留空 = 不限。名额由排在后面的规则决定谁来占；暂住的人物计入所在府的名额。
+        <div class="quota-panel">
+          <table class="quota-table"><thead><tr><th>州府</th><th>农务</th><th>建造</th><th>制作</th><th>理财</th><th>探险</th><th>合计</th></tr></thead><tbody></tbody></table>
+          <div class="cap-foot"><span class="cap-hint quota-hint"></span><button type="button" class="cap-clear" id="quotaClearBtn">清空配额</button></div>
+          <div class="quota-warn" id="quotaWarn"></div>
+        </div>
+      </li>
     </ol>
   </div>`;
 
@@ -1969,6 +1976,14 @@ function buildRulesHTML() {
       const warn = li.querySelector('.cap-warn');
       if (warn) warn.textContent = capWarnText();
     }
+    if (id === 'quota') {
+      const tbody = li.querySelector('.quota-table tbody');
+      if (tbody) tbody.innerHTML = quotaRowsHTML();
+      const hint = li.querySelector('.quota-hint');
+      if (hint) hint.textContent = on ? '' : '未勾选：配额暂不生效，已填数值会保留';
+      const warn = li.querySelector('.quota-warn');
+      if (warn) warn.textContent = quotaPanelWarnText();
+    }
     const numEl = li.querySelector(':scope > i');
     if (numEl) numEl.textContent = String(idx + 1);
     const ctrl = document.createElement('span');
@@ -2007,9 +2022,47 @@ function buildRulesHTML() {
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
       <button type="button" class="rule-btn primary" id="rulesApplyBtn">按当前规则重排</button>
     </div>
-    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则按当前顺序依次比较。</div>`;
+    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府。</div>`;
   box.appendChild(actions);
   return box.outerHTML;
+}
+function quotaRowSumHTML(cid) {
+  const row = state.quotas[cid] || {};
+  const sum = STAT_ATTRS.reduce((s, [cat]) => s + (row[cat] || 0), 0);
+  const cap = capsEnabled(state.ruleChecked) ? Number(state.cityCaps[cid]) : NaN;
+  const over = sum > 0 && Number.isFinite(cap) && cap >= 1 && sum > cap;
+  return `<td class="quota-sum${over ? ' is-over' : ''}" data-quota-sum="${cid}">${sum || ''}</td>`;
+}
+function quotaRowsHTML() {
+  return BASE_EIGHT_VOLS.map(c => `<tr><th scope="row">${esc(c.meta.short)}</th>${STAT_ATTRS.map(([cat]) => {
+    const val = state.quotas[c.id] && state.quotas[c.id][cat] != null ? state.quotas[c.id][cat] : '';
+    return `<td><input type="number" min="1" step="1" inputmode="numeric" placeholder="—" data-quota-city="${c.id}" data-quota-cat="${cat}" value="${val}" aria-label="${esc(c.meta.short)} ${cat}配额"></td>`;
+  }).join('')}${quotaRowSumHTML(c.id)}</tr>`).join('');
+}
+// 写入一格草稿：合法返回整数，否则返回 null；整行都空时删掉该行
+function setQuotaDraft(cid, cat, raw) {
+  const text = String(raw == null ? '' : raw).trim();
+  const n = parseInt(text, 10);
+  const ok = text !== '' && Number.isFinite(n) && n >= 1;
+  const row = Object.assign({}, state.quotas[cid]);
+  if (ok) row[cat] = n; else delete row[cat];
+  if (Object.keys(row).length) state.quotas[cid] = row; else delete state.quotas[cid];
+  return ok ? n : null;
+}
+// 输入时只刷新合计与提示，不整体重绘，避免输入框失焦
+function refreshQuotaPanel() {
+  EIGHT_CITY_IDS.forEach(cid => {
+    const cell = document.querySelector(`#rulesBody [data-quota-sum="${cid}"]`);
+    if (!cell) return;
+    const tmp = document.createElement('tbody');
+    tmp.innerHTML = `<tr>${quotaRowSumHTML(cid)}</tr>`;
+    const fresh = tmp.firstElementChild.firstElementChild;
+    cell.className = fresh.className;
+    cell.textContent = fresh.textContent;
+  });
+  const warn = $('#quotaWarn');
+  if (warn) warn.textContent = quotaPanelWarnText();
+  refreshRulesStatusLine();
 }
 function capWarnText() {
   const info = capDraftDeficit();
@@ -2551,6 +2604,8 @@ document.addEventListener('click', ev => {
   if (rulesCloseBtn) { closeRules(); return; }
   const capClearBtn = ev.target.closest('#capClearBtn');
   if (capClearBtn) { state.cityCaps = {}; renderRules(); return; }
+  const quotaClearBtn = ev.target.closest('#quotaClearBtn');
+  if (quotaClearBtn) { state.quotas = {}; renderRules(); return; }
   const presetBtn = ev.target.closest('[data-rules-preset]');
   if (presetBtn) { applyPresetDraft(presetBtn.dataset.rulesPreset); return; }
   const rulesApplyBtn = ev.target.closest('#rulesApplyBtn');
@@ -2660,6 +2715,12 @@ $('#ownedFilter').addEventListener('click', () => {
 $('#searchInput').addEventListener('input', ev => renderSearch(ev.target.value));
 $('#searchInput').addEventListener('focus', ev => { if (ev.target.value.trim()) renderSearch(ev.target.value); });
 document.addEventListener('input', ev => {
+  const qCell = ev.target.closest('[data-quota-city]');
+  if (qCell) {
+    setQuotaDraft(qCell.dataset.quotaCity, qCell.dataset.quotaCat, qCell.value);
+    refreshQuotaPanel();
+    return;
+  }
   const capEl = ev.target.closest('[data-city-cap]');
   if (!capEl) return;
   const cid = capEl.dataset.cityCap;
@@ -2673,6 +2734,13 @@ document.addEventListener('input', ev => {
   refreshRulesStatusLine();
 });
 document.addEventListener('change', ev => {
+  const qCell = ev.target.closest('[data-quota-city]');
+  if (qCell) {
+    const n = setQuotaDraft(qCell.dataset.quotaCity, qCell.dataset.quotaCat, qCell.value);
+    qCell.value = n == null ? '' : String(n);
+    refreshQuotaPanel();
+    return;
+  }
   const capEl = ev.target.closest('[data-city-cap]');
   if (capEl) {
     const cid = capEl.dataset.cityCap;

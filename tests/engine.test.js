@@ -337,3 +337,33 @@ test('配额全部满足时状态行显示「天赋配额已满足」，面板�
   assert.match(app.computeRulesStatusText(), /天赋配额已满足/);
   assert.equal(app.quotaPanelWarnText(), '');
 });
+
+test('配额表生成 9 府 × 5 类输入框并带合计', () => {
+  const app = loadApp().app;
+  app.state.quotas = { yingtian: { 制作: 8, 农务: 2 } };
+  const html = app.quotaRowsHTML();
+  assert.equal((html.match(/data-quota-city="/g) || []).length, 45);
+  assert.match(html, /data-quota-city="yingtian" data-quota-cat="制作" value="8"/);
+  assert.match(html, /data-quota-sum="yingtian">10<\/td>/);
+  assert.match(app.RULES_HTML, /<li data-rule="quota">/);
+  assert.match(app.RULES_HTML, /id="quotaClearBtn"/);
+});
+
+test('setQuotaDraft 写入合法值，清掉非法值与空行', () => {
+  const app = loadApp().app;
+  assert.equal(app.setQuotaDraft('yingtian', '制作', '8'), 8);
+  assert.deepEqual(plain(app.state.quotas), { yingtian: { 制作: 8 } });
+  assert.equal(app.setQuotaDraft('yingtian', '制作', '0'), null);
+  assert.deepEqual(plain(app.state.quotas), {});
+  app.setQuotaDraft('suzhou', '理财', '3.9');
+  assert.deepEqual(plain(app.state.quotas), { suzhou: { 理财: 3 } });
+});
+
+test('合计超过入住上限时标红', () => {
+  const app = loadApp().app;
+  app.state.cityCaps = { yingtian: 9 };
+  app.state.quotas = { yingtian: { 制作: 8, 农务: 2 } };
+  assert.match(app.quotaRowSumHTML('yingtian'), /is-over/);
+  app.state.ruleChecked.caps = false;
+  assert.doesNotMatch(app.quotaRowSumHTML('yingtian'), /is-over/);
+});
