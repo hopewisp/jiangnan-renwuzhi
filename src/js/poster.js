@@ -551,7 +551,7 @@ function statsPanelHTML(names, title, color, subText) {
     .filter(x => x.hit.length);
   const covered = names.filter(n => NODES[n] && ((NODES[n].cats || []).length || NODES[n].tgroup)).length;
   return `<div class="poster-stats module-stats"${color ? ` style="--mc:${color}"` : ''}>
-    <div class="stats-head"><b>${esc(title)}</b><span>${subText || `${names.length} 位 · 按天赋描述对应的工作领域归类 · 兼项计入多项 · 覆盖 ${covered} / ${names.length}`}</span></div>
+    <div class="stats-head"><b>${esc(title)}</b><span>${subText || `${names.length} 位 · 按五围最高项归类 · 覆盖 ${covered} / ${names.length}`}</span></div>
     <div class="stats-body">${mainRows.join('')}</div>
     ${extras.length ? `<div class="stats-extra">
       <span class="stats-extra-title">其他天赋</span>
@@ -562,7 +562,7 @@ function statsPanelHTML(names, title, color, subText) {
 function statsHTML(city, namesOverride) {
   const names = namesOverride || city.figures.map(f => f.name);
   const covered = names.filter(n => NODES[n] && ((NODES[n].cats || []).length || NODES[n].tgroup)).length;
-  return statsPanelHTML(names, '天赋统计', null, `按天赋描述对应的工作领域归类 · 兼项计入多项 · 共覆盖 ${covered} / ${names.length} 位居民`);
+  return statsPanelHTML(names, '天赋统计', null, `按五围最高项归类（并列最高时优先天赋点名的类别） · 共覆盖 ${covered} / ${names.length} 位居民`);
 }
 
 function mapSectionHTML(sec, si, nLived) {
