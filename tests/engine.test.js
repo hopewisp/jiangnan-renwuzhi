@@ -387,7 +387,7 @@ test('暂住小标：暂住且落在暂住的府时显示', () => {
   assert.match(app.figureHTML(fig, new Set()), /<i class="stay-tag"/);
 });
 
-test('清空已入住：清掉入住标记并保存，已拥有与暂住保留', () => {
+test('清空已入住：清掉入住标记和暂住并保存，已拥有保留', () => {
   const { app, store } = loadApp({ storage: {
     jnbj_lived_v1: JSON.stringify(['李煜', '钟馗']),
     jnbj_owned_v1: JSON.stringify(['李煜']),
@@ -397,12 +397,41 @@ test('清空已入住：清掉入住标记并保存，已拥有与暂住保留',
   assert.equal(app.clearLived(), 2);
   assert.equal(app.state.lived.size, 0);
   assert.equal(store.jnbj_lived_v1, '[]');
+  assert.equal(store.jnbj_stays_v1, '{}');
   assert.equal(app.state.onlyLived, false);
   assert.deepEqual([...app.state.owned], ['李煜']);
-  assert.deepEqual(plain(app.state.stays), { 钟馗: 'yingtian' });
+  assert.deepEqual(plain(app.state.stays), {});
 });
 
 test('清空已入住：没有标记时返回 0', () => {
   const app = loadApp().app;
   assert.equal(app.clearLived(), 0);
+});
+
+test('清空后，已应用规则的分卷立即按「没有暂住」重排', () => {
+  // 关掉一条规则，让规则集不是默认精调，这样会生成自定义分卷
+  const setup = app => { app.state.ruleChecked.statue = false; app.state.lived.add('钟馗'); };
+  const expected = loadApp().app;
+  setup(expected);
+  const city = expected.computeRuleAssignment()['钟馗'];
+  const app = loadApp().app;
+  setup(app);
+  app.state.stays['钟馗'] = 'yingtian';
+  applyLike(app);
+  const inCity = cid => app.customEightVols.find(v => v.id === cid).figures.some(f => f.name === '钟馗');
+  assert.equal(inCity('yingtian'), true);
+  app.clearLived();
+  assert.equal(inCity(city), true);
+});
+
+test('确认框：确定 resolve(true)，取消 resolve(false)', async () => {
+  const app = loadApp().app;
+  const p = app.confirmDialog({ title: '清空已入住', message: '将清空 2 位居民的入住标记。', okText: '清空' });
+  assert.equal(app.state.confirm.message, '将清空 2 位居民的入住标记。');
+  app.closeConfirm(false);
+  assert.equal(await p, false);
+  assert.equal(app.state.confirm, null);
+  const q = app.confirmDialog({ title: '请确认', message: '继续吗？' });
+  app.closeConfirm(true);
+  assert.equal(await q, true);
 });

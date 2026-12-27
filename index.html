@@ -21,7 +21,7 @@
       <span class="status-group lived-group">
         <button class="pill-btn" id="livedFilter" type="button">只看已入住</button>
         <span class="lived-count" id="livedCount">已入住 0 / 258</span>
-        <button class="status-clear" id="livedClearBtn" type="button" hidden title="清空全部入住标记（不影响已拥有与暂住）">清空</button>
+        <button class="status-clear" id="livedClearBtn" type="button" hidden title="清空全部入住标记和暂住（不影响已拥有）">清空</button>
       </span>
       <span class="status-group owned-group">
         <button class="pill-btn" id="ownedFilter" type="button">只看已拥有</button>
@@ -47,6 +47,10 @@
 <div class="rules-modal data-modal" id="dataModal" role="dialog" aria-modal="true" aria-label="数据导入导出">
   <button class="rules-close" id="dataClose" type="button" aria-label="关闭数据导入导出">✕</button>
   <div id="dataBody"></div>
+</div>
+<div class="rules-mask confirm-mask" id="confirmMask"></div>
+<div class="rules-modal confirm-modal" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div id="confirmBody"></div>
 </div>
 <input type="file" id="dataFileInput" accept="application/json,.json" hidden>
 <div class="drawer-mask" id="drawerMask"></div>

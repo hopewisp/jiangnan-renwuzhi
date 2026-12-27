@@ -781,6 +781,38 @@ function closeDataModal() {
   state.dataOpen = false;
   updateDataModal();
 }
+
+/* ---------- 确认框（与页面同一套样式，代替浏览器原生弹框） ---------- */
+// 显示确认框并等待选择：resolve(true) 为确定，false 为取消（含点遮罩、按 Esc）
+function confirmDialog(opts) {
+  return new Promise(resolve => { state.confirm = Object.assign({}, opts, {resolve}); renderConfirm(); });
+}
+function renderConfirm() {
+  const mask = $('#confirmMask'), modal = $('#confirmModal');
+  if (!mask || !modal) return;
+  const c = state.confirm;
+  mask.classList.toggle('is-open', !!c);
+  modal.classList.toggle('is-open', !!c);
+  const body = $('#confirmBody');
+  if (!c) { if (body) body.innerHTML = ''; return; }
+  body.innerHTML = `<div class="rules-box">
+    <div class="rules-title" id="confirmTitle">${esc(c.title || '请确认')}</div>
+    <p class="confirm-msg">${esc(c.message)}${(c.notes || []).map(t => `<span class="confirm-note">${esc(t)}</span>`).join('')}</p>
+    <div class="confirm-btns">
+      <button type="button" class="rule-btn ghost" id="confirmCancel">${esc(c.cancelText || '取消')}</button>
+      <button type="button" class="rule-btn primary" id="confirmOk">${esc(c.okText || '确定')}</button>
+    </div>
+  </div>`;
+  const ok = $('#confirmOk');
+  if (ok) ok.focus();
+}
+function closeConfirm(result) {
+  const c = state.confirm;
+  if (!c) return;
+  state.confirm = null;
+  renderConfirm();
+  c.resolve(!!result);
+}
 function renderDataModal() {
   const body = $('#dataBody');
   if (!body) return;
@@ -970,7 +1002,7 @@ async function handleDataFileChange(ev) {
     let parsed;
     try { parsed = JSON.parse(text); } catch (e) { throw new Error('不是有效的 JSON 文件'); }
     const imp = parseImportedData(parsed);
-    if (!window.confirm('导入将覆盖当前浏览器中的入住、拥有、暂住、规则与视图设置，确定继续吗？')) return;
+    if (!(await confirmDialog({ title: '导入数据', message: '导入将覆盖当前浏览器中的入住、拥有、暂住、规则与视图设置。', okText: '导入' }))) return;
     applyImportedData(imp);
     renderDataModal();
     const m2 = $('#dataMsg');
@@ -2525,25 +2557,44 @@ function toggleLived(name) {
   toast(state.lived.has(name) ? `${name} 已标记为入住` : `${name} 已取消入住`);
 }
 
-// 清空全部入住标记，返回清空的人数；确认框与界面刷新由点击处理负责
+// 清空全部入住标记和暂住记录，返回清空的入住人数；确认框与界面刷新由点击处理负责
 function clearLived() {
   const n = state.lived.size;
   if (!n) return 0;
   state.lived.clear();
   // 清空后没有人算「已入住」，筛选再开着整页都会变灰
   state.onlyLived = false;
+  state.stays = {};
   saveLived();
+  saveStays();
+  // 规则已应用且显示的是自定义分卷时，暂住是重排的输入：清空后立即重排
+  if (state.rulesApplied && customEightVols) {
+    rebuildAppliedVolumes();
+    applyMode(state.mode);
+    if (!CITY_BY_ID[state.cityId]) state.cityId = CITIES[0].id;
+    saveView();
+    renderTabs();
+  }
   return n;
 }
-function confirmClearLived() {
+async function confirmClearLived() {
   if (!state.lived.size) return;
-  if (!window.confirm(`确定清空 ${state.lived.size} 位居民的入住标记？已拥有与暂住不受影响。`)) return;
+  const stays = Object.keys(state.stays).length;
+  const ok = await confirmDialog({
+    title: '清空已入住',
+    message: stays
+      ? `将清空 ${state.lived.size} 位居民的入住标记和 ${stays} 人的暂住记录。`
+      : `将清空 ${state.lived.size} 位居民的入住标记。`,
+    notes: ['已拥有不受影响。'].concat(stays && state.rulesApplied && customEightVols ? ['暂住清空后，九府分卷会立即按已应用的规则重新排布。'] : []),
+    okText: '清空',
+  });
+  if (!ok) return;
   const n = clearLived();
   const scrollY = window.scrollY;
   renderPoster();
   window.scrollTo(0, scrollY);
   if (state.drawer && state.drawer.kind === 'node') renderDrawer();
-  toast(`已清空 ${n} 人的入住标记`);
+  toast(stays ? `已清空 ${n} 人的入住标记、${stays} 人的暂住` : `已清空 ${n} 人的入住标记`);
 }
 
 function toggleOwned(name) {
@@ -2627,6 +2678,10 @@ document.addEventListener('click', ev => {
   }
   const dataCloseBtn = ev.target.closest('#dataClose');
   if (dataCloseBtn) { closeDataModal(); return; }
+  const confirmOkBtn = ev.target.closest('#confirmOk');
+  if (confirmOkBtn) { closeConfirm(true); return; }
+  const confirmCancelBtn = ev.target.closest('#confirmCancel');
+  if (confirmCancelBtn) { closeConfirm(false); return; }
   const dataExportBtn = ev.target.closest('#dataExportBtn');
   if (dataExportBtn) { exportDataJSON(); return; }
   const dataImportBtn = ev.target.closest('#dataImportBtn');
@@ -2735,6 +2790,7 @@ document.addEventListener('click', ev => {
 $('#drawerMask').addEventListener('click', closeDrawer);
 $('#dataMask').addEventListener('click', closeDataModal);
 $('#rulesMask').addEventListener('click', closeRules);
+$('#confirmMask').addEventListener('click', () => closeConfirm(false));
 $('#livedFilter').addEventListener('click', () => {
   state.onlyLived = !state.onlyLived;
   renderPoster();
@@ -2907,6 +2963,8 @@ posterEl.addEventListener('mouseleave', () => { setFocus(null); setMapFocus(null
 
 document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
+    // 确认框压在其他弹窗上面：先只关它
+    if (state.confirm) { closeConfirm(false); return; }
     if (state.dataOpen) closeDataModal();
     if (state.rulesOpen) closeRules();
     if (state.drawer) closeDrawer();

@@ -617,6 +617,12 @@ img{max-width:100%}
 .rule-btn.primary{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff8ec;font-weight:700}
 .rule-btn.primary:hover{background:#8a3024}
 .rule-btn.ghost{color:var(--ink2)}
+/* 确认框：沿用弹窗外观，压在其他弹窗之上 */
+.confirm-mask{z-index:85}
+.confirm-modal{z-index:90;width:min(440px,calc(100vw - 40px))}
+.confirm-msg{margin:0;font-size:13px;line-height:1.85;color:var(--ink2)}
+.confirm-note{display:block;margin-top:4px;font-size:12px;line-height:1.7;color:var(--muted)}
+.confirm-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .rules-tip{margin-top:6px;font-size:10.5px;color:var(--muted);line-height:1.6}
 .rules-open-btn.is-custom{border-color:var(--gold);color:var(--gold);background:rgba(253,248,235,.95)}
 .rule-empty-tip{text-align:center;padding:26px 0;color:var(--muted);font-family:var(--font-sans)}
