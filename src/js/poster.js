@@ -516,13 +516,15 @@ function figureHTML(f, lived) {
   const n = NODES[f.name];
   const isLived = lived.has(f.name);
   const isOwned = state.owned.has(f.name);
+  // 暂住且已按重排落在暂住的府（规则应用后是正常成员，不再出现在「暂住人物」区块）
+  const isStay = !!state.stays[f.name] && state.stays[f.name] === CITY_OF[f.name];
   const tier = n.tier || '';
-  return `<div class="fig${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}" data-name="${esc(f.name)}" data-section="${f.sectionIndex}" style="left:${(f.x - 75).toFixed(1)}px;top:${f.y.toFixed(1)}px">
+  return `<div class="fig${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}" data-name="${esc(f.name)}" data-section="${f.sectionIndex}" style="left:${(f.x - 75).toFixed(1)}px;top:${f.y.toFixed(1)}px">
     <button class="fig-main" type="button" data-name="${esc(f.name)}" aria-label="查看${esc(f.name)}">
       <span class="fig-art">
         <img src="${esc(imgSrc(n))}" alt="${esc(f.name)}" draggable="false">
       </span>
-      <span class="fig-name">${esc(f.name)}${tier ? `<i class="tier t-${esc(tier)}">${esc(tier)}</i>` : ''}</span>
+      <span class="fig-name">${esc(f.name)}${tier ? `<i class="tier t-${esc(tier)}">${esc(tier)}</i>` : ''}${isStay ? '<i class="stay-tag" title="手动暂住：重排时固定在此府，并占该府名额">暂住</i>' : ''}</span>
       <span class="fig-cap">${esc(n.epithet || '')}</span>
     </button>
     <button class="lived-btn" type="button" data-lived="${esc(f.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓ 已入住' : '＋ 入住'}</button>
@@ -2125,7 +2127,7 @@ function renderStaySectionHTML(city, inNames) {
       <div class="stay-actions">
         <button class="stay-btn stay-lived${lv ? ' is-on' : ''}" type="button" data-lived="${esc(name)}">${lv ? '✓ 已入住' : '＋ 入住'}</button>
         <button class="stay-btn stay-owned${ow ? ' is-on' : ''}" type="button" data-owned="${esc(name)}">${ow ? '✓ 已拥有' : '＋ 拥有'}</button>
-        <button class="stay-back" type="button" data-cancel-stay="${esc(name)}" title="取消暂住，回到原州府">移回原府</button>
+        <button class="stay-back" type="button" data-cancel-stay="${esc(name)}" title="取消暂住，重排时不再固定">取消暂住</button>
       </div>
     </div>`;
   }).join('');
@@ -2389,7 +2391,7 @@ function renderDrawer() {
       <button class="drawer-lived${lived ? ' is-lived' : ''}" type="button" data-lived="${esc(name)}">${lived ? '✓ 已入住本版图（点击取消）' : '＋ 标记为已入住'}</button>
       <button class="drawer-owned${state.owned.has(name) ? ' is-owned' : ''}" type="button" data-owned="${esc(name)}">${state.owned.has(name) ? '✓ 已拥有（点击取消）' : '＋ 标记为已拥有'}</button>
       ${state.mode === 'eight' && city ? `<div class="drawer-stay">
-        <div class="drawer-stay-head"><b>暂住州府</b><span>${stayCity ? `当前暂住 ${esc(stayCity.meta.name)}（原属 ${esc(city.meta.name)}）` : '仅调整本地显示，不改动原始分配'}</span></div>
+        <div class="drawer-stay-head"><b>暂住州府</b><span>${stayCity ? `当前暂住 ${esc(stayCity.meta.name)}（原属 ${esc(city.meta.name)}）` : '按规则重排时固定在此府，并占该府名额'}</span></div>
         <div class="stay-select" data-stay-dropdown="${esc(name)}">
           <button type="button" class="stay-select-btn" data-stay-toggle="${esc(name)}" aria-haspopup="listbox" aria-expanded="false">
             <span class="stay-select-label">${esc(stayCity ? `暂住 ${stayCity.meta.name}` : `不暂住（原府：${city.meta.name}）`)}</span>
@@ -2542,16 +2544,23 @@ function toggleOwned(name) {
 function setStay(name, destId) {
   if (!NODES[name] || state.mode !== 'eight') return;
   const origId = CITY_OF[name];
-  const wasStay = !!state.stays[name];
   if (!destId || destId === origId) delete state.stays[name];
   else state.stays[name] = destId;
   saveStays();
+  // 规则已应用且显示的是自定义分卷时，暂住是重排的输入：立即重排，让其余名额重新补齐
+  if (state.rulesApplied && customEightVols) {
+    rebuildAppliedVolumes();
+    applyMode('eight');
+    if (!CITY_BY_ID[state.cityId]) state.cityId = CITIES[0].id;
+    saveView();
+    renderTabs();
+  }
   const scrollY = window.scrollY;
   renderPoster();
   window.scrollTo(0, scrollY);
   if (state.drawer && state.drawer.kind === 'node') renderDrawer();
   const dest = destId ? CITY_BY_ID[destId] : null;
-  toast(dest && destId !== origId ? `${name} 已暂住${dest.meta.name}（仅本人视图）` : `${name} 已移回${CITY_BY_ID[origId].meta.name}`);
+  toast(dest && destId !== origId ? `${name} 已暂住${dest.meta.name}（重排时固定在此府）` : `${name} 已取消暂住`);
 }
 
 document.addEventListener('click', ev => {

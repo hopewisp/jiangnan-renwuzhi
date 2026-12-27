@@ -367,3 +367,22 @@ test('合计超过入住上限时标红', () => {
   app.state.ruleChecked.caps = false;
   assert.doesNotMatch(app.quotaRowSumHTML('yingtian'), /is-over/);
 });
+
+test('应用后改暂住，重建的分卷立即反映', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 8 } };
+  applyLike(app);
+  app.state.stays['钟馗'] = 'yingtian';
+  app.rebuildAppliedVolumes();
+  assert.equal(app.customEightVols.find(v => v.id === 'yingtian').figures.some(f => f.name === '钟馗'), true);
+  assert.equal(app.customEightVols.find(v => v.id === 'suzhou').figures.some(f => f.name === '钟馗'), false);
+});
+
+test('暂住小标：暂住且落在暂住的府时显示', () => {
+  const app = loadApp().app;
+  const fig = { name: '李煜', x: 0, y: 0, sectionIndex: 0 };
+  assert.doesNotMatch(app.figureHTML(fig, new Set()), /stay-tag/);
+  app.state.stays['李煜'] = 'yingtian';
+  assert.match(app.figureHTML(fig, new Set()), /<i class="stay-tag"/);
+});
