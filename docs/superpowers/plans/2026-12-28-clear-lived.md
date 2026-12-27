@@ -221,3 +221,42 @@ git commit -m "顶栏「已入住」旁加「清空」按钮，确认后一次�
 ## 收尾
 
 全部任务完成并验证后，按用户已经定下的做法处理：切到 `master`，合并 `feat/clear-lived`，在合并结果上重跑测试，通过后删除分支。不推送，不再询问合并方式。
+
+---
+
+## 修订：确认框换成页面样式，清空时连暂住一起清
+
+用户看过第一版后提出两点：浏览器原生的确认框和页面风格不搭；清空已入住时要把暂住一起清掉。在分支 `feat/confirm-dialog` 上完成，设计见设计文档的修订部分。
+
+### Task 3: 页面同款的确认框
+
+**Files:**
+- Modify: `index.html`（「导入 / 导出」弹窗之后加 `#confirmMask`、`#confirmModal`、`#confirmBody`）
+- Modify: `src/js/poster.js`（`closeDataModal()` 之后加确认框三个函数；document 点击处理、遮罩监听、Esc 处理；`handleDataFileChange()`）
+- Modify: `src/styles/poster.css`（`.rule-btn.ghost` 之后加 `.confirm-*`）
+- Test: `tests/engine.test.js`、`tests/load-app.js`（`API` 加 `confirmDialog`、`closeConfirm`，桩元素加 `focus`）
+
+**Interfaces:**
+- Produces: `confirmDialog(opts): Promise<boolean>`，`opts = { title, message, notes: [], okText, cancelText }`；`closeConfirm(result)`。
+
+- [x] **Step 1: 写失败的测试** —— `confirmDialog` 后 `state.confirm.message` 是传入的文字；`closeConfirm(false)` 让 Promise 得到 `false`，`closeConfirm(true)` 得到 `true`
+- [x] **Step 2: 运行，确认失败** —— `app.confirmDialog is not a function`
+- [x] **Step 3: 实现** —— `confirmDialog()`、`renderConfirm()`、`closeConfirm()`；`#confirmOk` / `#confirmCancel` 点击；遮罩点击取消；Esc 开着确认框时只关确认框
+- [x] **Step 4: 导入改用新确认框** —— `handleDataFileChange()` 里 `window.confirm(...)` 换成 `await confirmDialog({ title: '导入数据', message: '导入将覆盖当前浏览器中的入住、拥有、暂住、规则与视图设置。', okText: '导入' })`
+
+### Task 4: 清空时连暂住一起清
+
+**Files:**
+- Modify: `src/js/poster.js`（`clearLived()`、`confirmClearLived()`）
+- Modify: `index.html`（按钮悬停提示）
+- Test: `tests/engine.test.js`
+
+- [x] **Step 1: 改测试并确认失败** —— 清空后 `state.stays` 为空、`jnbj_stays_v1` 为 `{}`；规则已应用时自定义分卷立即重排
+- [x] **Step 2: 实现** —— `clearLived()` 清空 `state.stays`、`saveStays()`，`state.rulesApplied && customEightVols` 时重建分卷（与 `setStay()` 相同的一段）；`confirmClearLived()` 改为 `async`，文案改为「将清空 N 位居民的入住标记和 M 人的暂住记录。」加两行小字说明
+- [x] **Step 3: 运行测试** —— `ℹ pass 34`、`ℹ fail 0`
+- [x] **Step 4: 浏览器实际操作** —— 新弹框外观；取消 / Esc / 点遮罩不变；确认后入住与暂住清空、暂住的人回到规则给的府；导入的新弹框压在弹窗上，Esc 只关它，点「导入」正常导入
+- [x] **Step 5: README、设计文档同步**
+
+### 收尾
+
+同上：切到 `master`，合并 `feat/confirm-dialog`，重跑测试，删除分支。不推送。
