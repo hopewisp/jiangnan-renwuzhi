@@ -180,3 +180,50 @@ test('暂住的人计入入住上限，且不会被上限挪走', () => {
   assert.equal(vols.find(v => v.id === 'yingtian').figures.length, expect);
   assert.equal(app.capOverflowInfo(vols, { yingtian: 1 }).over, expect - 1);
 });
+
+test('配额：填 8 得 8，其余府不限', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.ruleChecked.balance = true;   // 非默认规则集，引擎会全盘迭代
+  app.state.quotas = { yingtian: { 制作: 8 } };
+  const a = app.computeRuleAssignment();
+  const c = catCounts(app, a, '制作');
+  assert.equal(c.yingtian, 8);
+  assert.equal(Object.values(c).reduce((s, n) => s + n, 0), 63);
+});
+
+test('名额满了这类人就进不来，只能留在本府的人除外', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.ruleChecked.balance = true;
+  // 鹿经纬的天赋建筑只在应天
+  app.state.quotas = { yingtian: { 制作: 1 } };
+  const a = app.computeRuleAssignment();
+  assert.equal(a['鹿经纬'], 'yingtian');
+  assert.equal(catCounts(app, a, '制作').yingtian, 1);
+});
+
+test('兼项的人同时占两类名额', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.ruleChecked.balance = true;
+  app.state.quotas = { suzhou: { 制作: 1, 探险: 1 } };   // 钟馗：制作 + 探险，默认在苏州
+  const a = app.computeRuleAssignment();
+  assert.ok(catCounts(app, a, '制作').suzhou <= 1);
+  assert.ok(catCounts(app, a, '探险').suzhou <= 1);
+  if (a['钟馗'] === 'suzhou') {
+    assert.deepEqual(Object.keys(a).filter(n => a[n] === 'suzhou' && app.NODES[n].cats.includes('制作')), ['钟馗']);
+    assert.deepEqual(Object.keys(a).filter(n => a[n] === 'suzhou' && app.NODES[n].cats.includes('探险')), ['钟馗']);
+  }
+});
+
+test('入住上限挪人时不会把配额名额挤爆', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.ruleChecked.balance = true;
+  app.state.quotas = { huizhou: { 农务: 2 } };   // 徽州默认 9 个农务、25 人，只有程大位被绑定在徽州
+  app.state.cityCaps = { huizhou: 10 };
+  const a = app.computeRuleAssignment();
+  assert.ok(cityCounts(app, a).huizhou <= 10);
+  assert.ok(catCounts(app, a, '农务').huizhou <= 2);
+});

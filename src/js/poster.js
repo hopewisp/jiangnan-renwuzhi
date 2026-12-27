@@ -1081,6 +1081,53 @@ function computeRuleAssignment() {
     assignment[name] = cid;
   });
 
+  // 天赋配额：规则勾选时填写的名额才生效
+  const effQuotas = effectiveQuotas(state.quotas, state.ruleChecked);
+  const hasQuota = Object.keys(effQuotas).length > 0;
+  const qCats = name => (NODES[name].cats || []).filter(c => QUOTA_CATS.has(c));
+  // 各府人数与各格（府 × 天赋类别）人数：随移动同步更新，供上限与配额判断空位
+  const capCounts = {};
+  const cellCount = {};
+  cityIds.forEach(cid => { capCounts[cid] = 0; cellCount[cid] = {}; });
+  const cellAdd = (name, cid, delta) => {
+    qCats(name).forEach(cat => { cellCount[cid][cat] = (cellCount[cid][cat] || 0) + delta; });
+  };
+  Object.keys(NODES).forEach(name => {
+    if (!canAssign(name)) return;
+    capCounts[assignment[name]]++;
+    cellAdd(name, assignment[name], 1);
+  });
+  const applyMove = (name, to) => {
+    const from = assignment[name];
+    if (from === to) return;
+    assignment[name] = to;
+    balMove(name, from, to);
+    cellAdd(name, from, -1);
+    cellAdd(name, to, 1);
+    capCounts[from]--;
+    capCounts[to]++;
+  };
+  // 配额得分：名额未满 +1；已满按违反硬性条件处理（无处可去才溢出）；留空不计分。
+  // 「已满」按扣除本人之后的人数判断，已在名额里的人不会被后来者挤走；兼项的人同时占两类名额。
+  const cellFree = (name, cid, cat) => {
+    const row = effQuotas[cid];
+    const n = row ? row[cat] : null;
+    if (n == null) return null;
+    return n - (cellCount[cid][cat] || 0) + (assignment[name] === cid && qCats(name).includes(cat) ? 1 : 0);
+  };
+  const quotaScore = (name, cid) => {
+    const row = effQuotas[cid];
+    if (!row) return 0;
+    let defined = false;
+    for (const cat of qCats(name)) {
+      if (row[cat] == null) continue;
+      defined = true;
+      if (cellFree(name, cid, cat) <= 0) return -1e6;
+    }
+    return defined ? 1 : 0;
+  };
+  const quotaRoomFor = (name, cid) => quotaScore(name, cid) > -1e6;
+
   const adjEdges = {};
   EDGES.forEach(e => {
     (adjEdges[e.a] = adjEdges[e.a] || []).push(e);
@@ -1275,6 +1322,8 @@ function computeRuleAssignment() {
         out.push(sc);
       } else if (kind === 'history') {
         out.push(historyScore(name, cid));
+      } else if (kind === 'quota') {
+        out.push(quotaScore(name, cid));
       }
     }
     return out;
@@ -1300,25 +1349,34 @@ function computeRuleAssignment() {
     return cands;
   };
   const curatedBaseline = isCuratedRuleset(state.ruleOrder, state.ruleChecked);
+  // 在候选府里挑最优；返回 null 表示不需要移动
+  const bestMoveFor = (name, cands) => {
+    if (!cands.length) return null;
+    const cur = assignment[name];
+    const curIn = cands.includes(cur);
+    let best = curIn ? cur : cands[0];
+    let bestSc = scoreFor(name, best);
+    for (const cid of cands) {
+      if (cid === best) continue;
+      const sc = scoreFor(name, cid);
+      const cmp = compareScoreTuples(sc, bestSc);
+      if (cmp > 0 || (cmp === 0 && cid === BASE_CITY_OF[name] && best !== BASE_CITY_OF[name])) {
+        best = cid; bestSc = sc;
+      }
+    }
+    if (best === cur) return null;
+    const cmpCur = curIn ? compareScoreTuples(bestSc, scoreFor(name, cur)) : 1;
+    const improves = cmpCur > 0 || (cmpCur === 0 && best === BASE_CITY_OF[name] && cur !== BASE_CITY_OF[name]);
+    return improves ? best : null;
+  };
   const seen = new Set();
   if (!curatedBaseline) {
     for (let pass = 0; pass < 14; pass++) {
       let changed = false;
       for (const name of names) {
         if (!movable(name)) continue;
-        const cands = candidatesFor(name);
-        const cur = assignment[name];
-        let best = cands.includes(cur) ? cur : cands[0];
-        let bestSc = scoreFor(name, best);
-        for (const cid of cands) {
-          if (cid === best) continue;
-          const sc = scoreFor(name, cid);
-          const cmp = compareScoreTuples(sc, bestSc);
-          if (cmp > 0 || (cmp === 0 && cid === BASE_CITY_OF[name] && best !== BASE_CITY_OF[name])) {
-            best = cid; bestSc = sc;
-          }
-        }
-        if (best !== cur) { assignment[name] = best; balMove(name, cur, best); changed = true; }
+        const to = bestMoveFor(name, candidatesFor(name));
+        if (to) { applyMove(name, to); changed = true; }
       }
       if (!changed) break;
       const key = names.map(n => assignment[n]).join('|');
@@ -1330,17 +1388,13 @@ function computeRuleAssignment() {
   // 各府入住上限（仅在规则勾选时生效）：超限人员迁往仍有空位且规则损失最小的州府，再在限额内做局部优化
   const caps = effectiveCaps(state.cityCaps, state.ruleChecked);
   if (Object.keys(caps).length) {
-    const counts = {};
-    cityIds.forEach(c => { counts[c] = 0; });
-    const countedNames = ownedOnlyOn ? Object.keys(NODES).filter(n => state.owned.has(n)) : Object.keys(NODES);
-    countedNames.forEach(n => { const c = assignment[n]; if (counts[c] != null) counts[c]++; });
-    const canMove = movable;
+    const counts = capCounts;
     const hasRoomFor = (name, cid) => {
       if (caps[cid] == null) return true;
-      const cur = assignment[name];
-      const afterRemove = counts[cid] - (cur === cid ? 1 : 0);
-      return afterRemove < caps[cid];
+      return counts[cid] - (assignment[name] === cid ? 1 : 0) < caps[cid];
     };
+    // 挪人时同时满足入住上限与配额名额，不为满足上限把名额挤爆
+    const roomFor = (name, cid) => hasRoomFor(name, cid) && quotaRoomFor(name, cid);
     const repairCaps = () => {
       for (let guard = 0; guard < 800; guard++) {
         const over = cityIds.filter(c => caps[c] != null && counts[c] > caps[c]);
@@ -1348,41 +1402,27 @@ function computeRuleAssignment() {
         let pick = null;
         for (const oc of over) {
           for (const name of names) {
-            if (assignment[name] !== oc || !canMove(name)) continue;
-            const cands = candidatesFor(name).filter(c => c !== oc && hasRoomFor(name, c));
+            if (assignment[name] !== oc || !movable(name)) continue;
+            const cands = candidatesFor(name).filter(c => c !== oc && roomFor(name, c));
             for (const c of cands) {
               const cmp = compareScoreTuples(scoreFor(name, c), scoreFor(name, oc));
               if (!pick || cmp > pick.cmp || (cmp === pick.cmp && c === BASE_CITY_OF[name])) {
-                pick = {name, from: oc, to: c, cmp};
+                pick = {name, to: c, cmp};
               }
             }
           }
         }
         if (!pick) break;
-        assignment[pick.name] = pick.to;
-        balMove(pick.name, pick.from, pick.to);
-        counts[pick.from]--; counts[pick.to]++;
+        applyMove(pick.name, pick.to);
       }
     };
     repairCaps();
     for (let cycle = 0; cycle < (curatedBaseline ? 0 : 3); cycle++) {
       let changed = false;
       for (const name of names) {
-        if (!canMove(name)) continue;
-        const cur = assignment[name];
-        const cands = candidatesFor(name).filter(c => c === cur || hasRoomFor(name, c));
-        if (!cands.length) continue;
-        let best = cands.includes(cur) ? cur : cands[0];
-        let bestSc = scoreFor(name, best);
-        for (const cid of cands) {
-          if (cid === best) continue;
-          const sc = scoreFor(name, cid);
-          const cmp = compareScoreTuples(sc, bestSc);
-          if (cmp > 0 || (cmp === 0 && cid === BASE_CITY_OF[name] && best !== BASE_CITY_OF[name])) {
-            best = cid; bestSc = sc;
-          }
-        }
-        if (best !== cur) { counts[cur]--; counts[best]++; assignment[name] = best; balMove(name, cur, best); changed = true; }
+        if (!movable(name)) continue;
+        const to = bestMoveFor(name, candidatesFor(name).filter(c => c === assignment[name] || roomFor(name, c)));
+        if (to) { applyMove(name, to); changed = true; }
       }
       repairCaps();
       if (!changed) break;
