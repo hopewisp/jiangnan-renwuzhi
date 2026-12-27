@@ -1069,10 +1069,12 @@ let RULES_HTML = `<div class="rules-box">
 // 数据来自 window.BUILDINGS：附件《江南百景图_建筑州府对照表》+ 天赋点名的场所 / 书局；talent=true 表示有居民天赋点名
 const BUILDINGS = window.BUILDINGS || [];
 const BT_CATS = ['农务', '制作', '商业', '场所'];
-const buildingFilter = { cat: 'all', op: 'any', n: 2 };   // op: any 不限 / max 不超过 n 个 / eq 正好 n 个
+const BT_CITY_NAMES = ['应天', '苏州', '杭州', '松江', '徽州', '扬州', '绍兴', '宁波', '鸡鸣山'];
+const buildingFilter = { cat: 'all', op: 'any', n: 2, city: 'all' };   // op: any 不限 / max 不超过 n 个 / eq 正好 n 个；city: all 不限
 function filterBuildings() {
   return BUILDINGS.filter(b => {
     if (buildingFilter.cat !== 'all' && b.cat !== buildingFilter.cat) return false;
+    if (buildingFilter.city !== 'all' && !b.cities.includes(buildingFilter.city)) return false;
     if (buildingFilter.op === 'max') return b.cities.length <= buildingFilter.n;
     if (buildingFilter.op === 'eq') return b.cities.length === buildingFilter.n;
     return true;
@@ -1083,10 +1085,14 @@ function buildingFiltersHTML() {
     .map(([id, label]) => `<button type="button" class="bt-chip${buildingFilter.cat === id ? ' is-on' : ''}" data-bt-cat="${id}" aria-pressed="${buildingFilter.cat === id}">${label}</button>`).join('');
   const opOpts = [['any', '不限'], ['max', '不超过'], ['eq', '正好']]
     .map(([v, l]) => `<option value="${v}"${buildingFilter.op === v ? ' selected' : ''}>${l}</option>`).join('');
+  const cityOpts = [['all', '不限']].concat(BT_CITY_NAMES.map(c => [c, c]))
+    .map(([v, l]) => `<option value="${v}"${buildingFilter.city === v ? ' selected' : ''}>${l}</option>`).join('');
   const maxN = Math.max(1, ...BUILDINGS.map(b => b.cities.length));
   const numOpts = Array.from({ length: maxN }, (_, i) => i + 1)
     .map(n => `<option value="${n}"${buildingFilter.n === n ? ' selected' : ''}>${n}</option>`).join('');
   return `<span class="bt-label">类别</span><span class="bt-chips">${chips}</span>
+    <span class="bt-label">可用州府</span>
+    <select id="btCity" class="bt-select" aria-label="可用州府">${cityOpts}</select>
     <span class="bt-label">可用州府数</span>
     <select id="btOp" class="bt-select" aria-label="可用州府数条件">${opOpts}</select>
     <select id="btNum" class="bt-select" aria-label="可用州府数"${buildingFilter.op === 'any' ? ' disabled' : ''}>${numOpts}</select><span class="bt-unit">个</span>`;
@@ -2877,6 +2883,8 @@ document.addEventListener('input', ev => {
   refreshRulesStatusLine();
 });
 document.addEventListener('change', ev => {
+  const btCityEl = ev.target.closest('#btCity');
+  if (btCityEl) { buildingFilter.city = btCityEl.value; refreshBuildingTable(); return; }
   const btOpEl = ev.target.closest('#btOp');
   if (btOpEl) { buildingFilter.op = btOpEl.value; refreshBuildingTable(); return; }
   const btNumEl = ev.target.closest('#btNum');

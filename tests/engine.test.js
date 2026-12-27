@@ -501,6 +501,24 @@ test('建筑筛选：按类别、按可用州府数（不超过 / 正好）', ()
   assert.match(app.buildingTableBodyHTML(), /bt-empty/);
 });
 
+test('建筑筛选：按可用州府（可与类别、可用州府数一起用）', () => {
+  const app = loadApp().app;
+  const f = app.buildingFilter;
+  f.cat = 'all'; f.op = 'any'; f.city = '应天';
+  const yt = app.filterBuildings();
+  assert.equal(yt.length, app.BUILDINGS.filter(b => b.cities.includes('应天')).length);
+  assert.ok(yt.every(b => b.cities.includes('应天')));
+  f.city = '鸡鸣山';
+  assert.deepEqual(plain(app.filterBuildings().map(b => b.name).sort()), ['步天观星', '星宿关卡', '码头（船运）'].sort());
+  f.city = '松江'; f.cat = '农务'; f.op = 'max'; f.n = 2;
+  const combo = app.filterBuildings();
+  assert.ok(combo.length > 0);
+  assert.ok(combo.every(b => b.cat === '农务' && b.cities.includes('松江') && b.cities.length <= 2));
+  const filters = app.buildingFiltersHTML();
+  assert.match(filters, /<select id="btCity"[^>]*>.*value="松江" selected/);
+  f.cat = 'all'; f.op = 'any'; f.city = 'all';
+});
+
 test('建筑表渲染：天赋点名的带 ●，铜矿不带；计数与筛选一致', () => {
   const app = loadApp().app;
   const f = app.buildingFilter;
