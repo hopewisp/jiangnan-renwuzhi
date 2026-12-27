@@ -3,15 +3,23 @@ const assert = require('node:assert/strict');
 const { loadApp, plain } = require('./load-app.js');
 
 // 基线：默认府。默认规则集下「天赋建筑与特殊去重」「稀有建筑优先」开启，所以按限定修正
+function boundCities(app, name) {
+  const m = app.RULE_META;
+  return (m.rare && m.rare[name]) || (m.rareAllowed && m.rareAllowed[name]) || m.allowed[name] || null;
+}
 function baseAssignment(app) {
   const out = {};
   for (const name of Object.keys(app.NODES)) {
-    const eff = (app.RULE_META.rare && app.RULE_META.rare[name]) || (app.RULE_META.rareAllowed && app.RULE_META.rareAllowed[name]) || app.RULE_META.allowed[name];
+    const eff = boundCities(app, name);
     let cid = app.BASE_CITY_OF[name];
     if (eff && eff.length && !eff.includes(cid)) cid = eff[0];
     out[name] = cid;
   }
   return out;
+}
+// 被天赋建筑绑死在某一个府的人数（这些人在重排时走不了）
+function stuckCount(app, cid) {
+  return Object.keys(app.NODES).filter(name => { const eff = boundCities(app, name); return !!eff && eff.length === 1 && eff[0] === cid; }).length;
 }
 // 某一类天赋在各府的人数
 function catCounts(app, assignment, cat) {
@@ -126,4 +134,49 @@ test('关闭弹窗未应用时，配额草稿还原为已应用的值', () => {
   app.state.quotas = { yingtian: { 制作: 8 }, suzhou: { 理财: 3 } };
   app.resetRulesDraft();
   assert.deepEqual(plain(app.state.quotas), { yingtian: { 制作: 8 } });
+});
+
+test('暂住的人在重排时固定在暂住的府', () => {
+  const app = loadApp().app;
+  assert.equal(baseAssignment(app)['李煜'], 'yingtian');
+  app.state.stays['李煜'] = 'ningbo';
+  assert.equal(app.computeRuleAssignment()['李煜'], 'ningbo');
+});
+
+test('暂住优先于建筑限定', () => {
+  const app = loadApp().app;
+  // 丽娘的织布坊只在应天 / 绍兴
+  app.state.stays['丽娘'] = 'ningbo';
+  assert.equal(app.computeRuleAssignment()['丽娘'], 'ningbo');
+});
+
+test('非默认规则集下，暂住的人也不会被规则挪走', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.dev = true;
+  app.state.stays['白居易'] = 'ningbo';
+  assert.equal(app.computeRuleAssignment()['白居易'], 'ningbo');
+});
+
+test('「仅按已拥有分配」下，未拥有者的暂住不生效', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.owned = true;
+  app.state.owned = new Set(['李煜']);
+  app.state.stays['丽娘'] = 'ningbo';
+  const a = app.computeRuleAssignment();
+  assert.equal(a['丽娘'], 'yingtian');
+});
+
+test('暂住的人计入入住上限，且不会被上限挪走', () => {
+  const app = loadApp().app;
+  app.state.cityCaps = { yingtian: 1 };
+  app.state.stays['李煜'] = 'yingtian';
+  app.state.stays['白居易'] = 'yingtian';
+  const a = app.computeRuleAssignment();
+  assert.equal(a['李煜'], 'yingtian');
+  assert.equal(a['白居易'], 'yingtian');
+  // 应天最终留下：2 个暂住的 + 被建筑绑死在应天的人
+  const expect = 2 + stuckCount(app, 'yingtian');
+  const vols = app.buildCustomEightVolumes(a);
+  assert.equal(vols.find(v => v.id === 'yingtian').figures.length, expect);
+  assert.equal(app.capOverflowInfo(vols, { yingtian: 1 }).over, expect - 1);
 });

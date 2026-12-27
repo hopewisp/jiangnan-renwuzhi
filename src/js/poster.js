@@ -1063,8 +1063,18 @@ function computeRuleAssignment() {
     return null;
   };
 
+  const canAssign = name => !(ownedOnlyOn && !state.owned.has(name));
+  // 暂住的人物在重排时固定：手动优先，建筑限定与已解锁州府对其让步
+  const fixedCity = name => {
+    const sid = state.stays[name];
+    return sid && cityIds.includes(sid) && canAssign(name) ? sid : null;
+  };
+  const movable = name => canAssign(name) && !fixedCity(name);
+
   const assignment = {};
   Object.keys(NODES).forEach(name => {
+    const fx = fixedCity(name);
+    if (fx) { assignment[name] = fx; return; }
     let cid = BASE_CITY_OF[name] || cityIds[0];
     const eff = allowedFor(name);
     if (eff && !eff.includes(cid)) cid = eff[0];
@@ -1272,6 +1282,8 @@ function computeRuleAssignment() {
 
   const names = Object.keys(NODES).sort((a, b) => ((adjEdges[b] || []).length - (adjEdges[a] || []).length) || (RULE_BASE_INDEX[a] - RULE_BASE_INDEX[b]));
   const candidatesFor = name => {
+    const fx = fixedCity(name);
+    if (fx) return [fx];
     const eff = allowedFor(name);
     let cands = eff ? eff.slice() : cityIds.slice();
     if (unlockedOn) {
@@ -1293,7 +1305,7 @@ function computeRuleAssignment() {
     for (let pass = 0; pass < 14; pass++) {
       let changed = false;
       for (const name of names) {
-        if (ownedOnlyOn && !state.owned.has(name)) continue;
+        if (!movable(name)) continue;
         const cands = candidatesFor(name);
         const cur = assignment[name];
         let best = cands.includes(cur) ? cur : cands[0];
@@ -1322,7 +1334,7 @@ function computeRuleAssignment() {
     cityIds.forEach(c => { counts[c] = 0; });
     const countedNames = ownedOnlyOn ? Object.keys(NODES).filter(n => state.owned.has(n)) : Object.keys(NODES);
     countedNames.forEach(n => { const c = assignment[n]; if (counts[c] != null) counts[c]++; });
-    const canMove = name => !(ownedOnlyOn && !state.owned.has(name));
+    const canMove = movable;
     const hasRoomFor = (name, cid) => {
       if (caps[cid] == null) return true;
       const cur = assignment[name];
