@@ -1782,7 +1782,7 @@ function applyRuleset() {
     if (overflow.over) {
       const warnEl = $('#capWarn');
       if (warnEl) {
-        warnEl.textContent = `上限无法全部满足：${overflow.detail.join('、')} 超出上限（受建筑限定或人数限制），请调整各府上限后再点「按当前规则重排」。`;
+        warnEl.textContent = `上限无法全部满足：${overflow.detail.join('、')} 超出上限（受建筑限定、天赋配额或暂住影响），请调整各府上限后再点「按当前规则重排」。`;
         if (warnEl.scrollIntoView) warnEl.scrollIntoView({block: 'nearest', behavior: 'smooth'});
       }
       toast(`仍有 ${overflow.over} 人超出上限，请调整各府上限`);
@@ -1846,18 +1846,90 @@ function capOverflowInfo(vols, caps) {
   });
   return out;
 }
+// 天赋配额的实际结果：各格实际人数与名额的差异。兼项的人按类别各计一次，与「天赋统计」一致
+function quotaIssues(quotas, vols) {
+  const actual = {}, fixedIn = {};
+  (vols || []).forEach(v => {
+    actual[v.id] = {};
+    fixedIn[v.id] = {};
+    v.figures.forEach(f => {
+      (NODES[f.name].cats || []).forEach(cat => {
+        actual[v.id][cat] = (actual[v.id][cat] || 0) + 1;
+        if (state.stays[f.name] === v.id) fixedIn[v.id][cat] = (fixedIn[v.id][cat] || 0) + 1;
+      });
+    });
+  });
+  const under = [], over = [];
+  EIGHT_CITY_IDS.forEach(cid => {
+    const row = quotas[cid];
+    if (!row) return;
+    STAT_ATTRS.forEach(([cat, label]) => {
+      const n = row[cat];
+      if (n == null) return;
+      const got = (actual[cid] && actual[cid][cat]) || 0;
+      if (got < n) under.push({cid, label, n, actual: got});
+      else if (got > n) over.push({cid, label, n, actual: got, fixed: (fixedIn[cid] && fixedIn[cid][cat]) || 0});
+    });
+  });
+  return {under, over};
+}
+function quotaIssueText(quotas, vols) {
+  const qi = quotaIssues(quotas, vols);
+  const parts = [];
+  if (qi.under.length) parts.push('未凑满：' + qi.under.map(x => `${RULE_CITY_SHORT[x.cid]} ${x.label} ${x.actual}/${x.n}`).join('、'));
+  if (qi.over.length) parts.push('超出：' + qi.over.map(x => `${RULE_CITY_SHORT[x.cid]} ${x.label} ${x.actual}/${x.n}${x.fixed ? `（含暂住 ${x.fixed} 人）` : ''}`).join('、'));
+  return parts.join('；');
+}
+// 填写时就能看出的矛盾：某府配额合计超过入住上限；某一类所有府都填了、名额却不够
+function quotaDraftWarnText() {
+  if (!quotaEnabled(state.ruleChecked)) return '';
+  const eff = cleanQuotas(state.quotas);
+  if (!Object.keys(eff).length) return '';
+  const lines = [];
+  const capsOn = capsEnabled(state.ruleChecked);
+  EIGHT_CITY_IDS.forEach(cid => {
+    const row = eff[cid];
+    if (!row) return;
+    const sum = STAT_ATTRS.reduce((s, [cat]) => s + (row[cat] || 0), 0);
+    const cap = capsOn ? Number(state.cityCaps[cid]) : NaN;
+    if (Number.isFinite(cap) && cap >= 1 && sum > cap) lines.push(`${RULE_CITY_SHORT[cid]}配额合计 ${sum} 人，超过入住上限 ${cap} 人。`);
+  });
+  const ownedOnly = !!state.ruleChecked.owned;
+  STAT_ATTRS.forEach(([cat, label]) => {
+    if (!EIGHT_CITY_IDS.every(cid => eff[cid] && eff[cid][cat] != null)) return;
+    const slots = EIGHT_CITY_IDS.reduce((s, cid) => s + eff[cid][cat], 0);
+    const people = Object.keys(NODES).filter(n => (!ownedOnly || state.owned.has(n)) && (NODES[n].cats || []).includes(cat)).length;
+    if (slots < people) lines.push(`「${label}」共 ${people} 人，各府配额合计只有 ${slots} 个名额，至少 ${people - slots} 人无处可去；把某一府的该类留空表示不限。`);
+  });
+  return lines.join(' ');
+}
+// 规则面板里的配额提示：填写时的矛盾 + 已应用且草稿未改动时的实际差异
+function quotaPanelWarnText() {
+  if (!quotaEnabled(state.ruleChecked)) return '';
+  const parts = [];
+  const draft = quotaDraftWarnText();
+  if (draft) parts.push(draft);
+  if (state.rulesApplied && !rulesDraftDirty()) parts.push(quotaIssueText(effectiveQuotas(state.appliedQuotas, state.appliedChecked), customEightVols));
+  return parts.filter(Boolean).join(' ');
+}
 function computeRulesStatusText() {
   const appliedBase = state.rulesApplied && state.appliedOrder ? isCuratedRuleset(state.appliedOrder, state.appliedChecked) : false;
   const appliedActive = state.appliedOrder ? state.appliedOrder.filter(id => id !== 'unique' && !OVERLAY_RULE_IDS.includes(id) && isRuleEnabled(state.appliedChecked, id)) : [];
   const dirty = rulesDraftDirty();
   if (dirty) return '规则已改动，尚未应用（点击「按当前规则重排」后生效）';
-  if (state.rulesApplied) {
-    const effCaps = effectiveCaps(state.appliedCaps, state.appliedChecked);
-    const baseText = (appliedBase ? '当前：默认精调分配' : `当前：已重排（生效优先级：${appliedActive.map(id => RULE_NAMES[id]).join(' → ') || '仅唯一归属'}）`) + (Object.keys(effCaps).length ? ' · 各府入住上限已生效' : '');
-    const overflow = capOverflowInfo(customEightVols, effCaps);
-    return overflow.over ? `${baseText} · 上限不足：${overflow.over} 人超出上限（${overflow.detail.join('、')}）` : baseText;
+  if (!state.rulesApplied) return '当前：默认精调分配（尚未重排）';
+  const effCaps = effectiveCaps(state.appliedCaps, state.appliedChecked);
+  const effQuotas = effectiveQuotas(state.appliedQuotas, state.appliedChecked);
+  let text = (appliedBase ? '当前：默认精调分配' : `当前：已重排（生效优先级：${appliedActive.map(id => RULE_NAMES[id]).join(' → ') || '仅唯一归属'}）`) + (Object.keys(effCaps).length ? ' · 各府入住上限已生效' : '');
+  if (Object.keys(effQuotas).length) {
+    const qi = quotaIssues(effQuotas, customEightVols);
+    const parts = [];
+    if (qi.under.length) parts.push(`${qi.under.length} 处未凑满`);
+    if (qi.over.length) parts.push(`${qi.over.length} 处超出`);
+    text += parts.length ? ` · 天赋配额：${parts.join('、')}` : ' · 天赋配额已满足';
   }
-  return '当前：默认精调分配（尚未重排）';
+  const overflow = capOverflowInfo(customEightVols, effCaps);
+  return overflow.over ? `${text} · 上限不足：${overflow.over} 人超出上限（${overflow.detail.join('、')}）` : text;
 }
 function refreshRulesStatusLine() {
   const el = document.querySelector('#rulesBody .rules-status');

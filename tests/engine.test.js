@@ -33,6 +33,16 @@ function cityCounts(app, assignment) {
   for (const cid of Object.values(assignment)) out[cid]++;
   return out;
 }
+// 把当前草稿当作「已应用」并重建分卷，等价于点了一次「按当前规则重排」
+function applyLike(app) {
+  app.state.rulesApplied = true;
+  app.state.appliedOrder = app.state.ruleOrder.slice();
+  app.state.appliedChecked = Object.assign({}, app.state.ruleChecked, { unique: true });
+  app.state.appliedUnlocked = app.state.unlockedCities.slice();
+  app.state.appliedCaps = Object.assign({}, app.state.cityCaps);
+  app.state.appliedQuotas = JSON.parse(JSON.stringify(app.state.quotas));
+  app.rebuildAppliedVolumes();
+}
 
 test('默认精调分配等于「默认府 + 建筑限定」', () => {
   const app = loadApp().app;
@@ -284,4 +294,46 @@ test('配额排在关系之后时，关系都在本府的人不会被挤走', ()
   const name = Object.keys(app.NODES).find(n => app.NODES[n].cats.includes('制作') && base[n] === 'yingtian' && neighbors(n).length > 0 && neighbors(n).every(o => base[o] === 'yingtian'));
   assert.ok(name, '测试数据里应有一位关系都在应天的制作类角色');
   assert.equal(app.computeRuleAssignment()[name], 'yingtian');
+});
+
+test('填写时的提示：超过入住上限、某类名额不够', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 农务: 5, 制作: 8, 理财: 2, 建造: 3, 探险: 7 } };   // 合计 25
+  assert.equal(app.quotaDraftWarnText(), '');
+  app.state.cityCaps = { yingtian: 20 };
+  assert.equal(app.quotaDraftWarnText(), '应天配额合计 25 人，超过入住上限 20 人。');
+  app.state.cityCaps = {};
+  app.state.quotas = { yingtian: { 制作: 8 }, suzhou: { 制作: 8 }, hangzhou: { 制作: 3 }, songjiang: { 制作: 8 }, huizhou: { 制作: 5 }, yangzhou: { 制作: 6 }, shaoxing: { 制作: 6 }, ningbo: { 制作: 4 }, jimingshan: { 制作: 2 } };   // 合计 50，制作共 63 人
+  assert.match(app.quotaDraftWarnText(), /「制作」共 63 人，各府配额合计只有 50 个名额，至少 13 人无处可去/);
+});
+
+test('应用后的提示：未凑满、超出（含暂住）', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 8 }, songjiang: { 理财: 99 } };
+  applyLike(app);
+  const eff = app.effectiveQuotas(app.state.appliedQuotas, app.state.appliedChecked);
+  assert.match(app.quotaIssueText(eff, app.customEightVols), /未凑满：松江 理财 \d+\/99/);
+  assert.doesNotMatch(app.quotaIssueText(eff, app.customEightVols), /应天 制作/);
+  assert.match(app.computeRulesStatusText(), /天赋配额：1 处未凑满/);
+
+  const other = loadApp().app;
+  other.state.ruleChecked.quota = true;
+  other.state.quotas = { yingtian: { 制作: 1 } };
+  other.state.stays['李煜'] = 'yingtian';
+  other.state.stays['苏轼'] = 'yingtian';
+  applyLike(other);
+  const eff2 = other.effectiveQuotas(other.state.appliedQuotas, other.state.appliedChecked);
+  assert.equal(other.quotaIssueText(eff2, other.customEightVols), '超出：应天 制作 3/1（含暂住 2 人）');
+  assert.match(other.computeRulesStatusText(), /天赋配额：1 处超出/);
+});
+
+test('配额全部满足时状态行显示「天赋配额已满足」，面板不再列问题', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 8 } };
+  applyLike(app);
+  assert.match(app.computeRulesStatusText(), /天赋配额已满足/);
+  assert.equal(app.quotaPanelWarnText(), '');
 });
