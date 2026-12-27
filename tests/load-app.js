@@ -18,7 +18,7 @@ const API = [
   'cleanQuotas', 'effectiveQuotas', 'quotaIssues', 'quotaIssueText', 'quotaDraftWarnText', 'quotaPanelWarnText',
   'quotaRowsHTML', 'quotaRowSumHTML', 'setQuotaDraft',
   'capDraftDeficit', 'capOverflowInfo', 'isCuratedRuleset', 'normalizeRuleOrder', 'rulesDraftDirty', 'computeRulesStatusText',
-  'normalizeImportedRuleset', 'rebuildAppliedVolumes', 'saveRuleset', 'resetRulesDraft', 'figureHTML',
+  'normalizeImportedRuleset', 'rebuildAppliedVolumes', 'saveRuleset', 'resetRulesDraft', 'figureHTML', 'clearLived',
 ];
 // 顶层 let / const 变量用 getter 取实时值
 const GETTERS = ['customEightVols', 'RULES_HTML', 'CITY_OF'];

@@ -2522,6 +2522,17 @@ function toggleLived(name) {
   toast(state.lived.has(name) ? `${name} 已标记为入住` : `${name} 已取消入住`);
 }
 
+// 清空全部入住标记，返回清空的人数；确认框与界面刷新由点击处理负责
+function clearLived() {
+  const n = state.lived.size;
+  if (!n) return 0;
+  state.lived.clear();
+  // 清空后没有人算「已入住」，筛选再开着整页都会变灰
+  state.onlyLived = false;
+  saveLived();
+  return n;
+}
+
 function toggleOwned(name) {
   const wasOwned = state.owned.has(name);
   const liveOwnedOnly = !!(state.rulesApplied && state.appliedChecked && state.appliedChecked.owned && customEightVols && state.mode === 'eight');

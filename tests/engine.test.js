@@ -386,3 +386,23 @@ test('暂住小标：暂住且落在暂住的府时显示', () => {
   app.state.stays['李煜'] = 'yingtian';
   assert.match(app.figureHTML(fig, new Set()), /<i class="stay-tag"/);
 });
+
+test('清空已入住：清掉入住标记并保存，已拥有与暂住保留', () => {
+  const { app, store } = loadApp({ storage: {
+    jnbj_lived_v1: JSON.stringify(['李煜', '钟馗']),
+    jnbj_owned_v1: JSON.stringify(['李煜']),
+    jnbj_stays_v1: JSON.stringify({ 钟馗: 'yingtian' }),
+  } });
+  app.state.onlyLived = true;
+  assert.equal(app.clearLived(), 2);
+  assert.equal(app.state.lived.size, 0);
+  assert.equal(store.jnbj_lived_v1, '[]');
+  assert.equal(app.state.onlyLived, false);
+  assert.deepEqual([...app.state.owned], ['李煜']);
+  assert.deepEqual(plain(app.state.stays), { 钟馗: 'yingtian' });
+});
+
+test('清空已入住：没有标记时返回 0', () => {
+  const app = loadApp().app;
+  assert.equal(app.clearLived(), 0);
+});
