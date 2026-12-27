@@ -388,6 +388,9 @@ function updateLivedCount() {
   const total = Object.keys(NODES).length;
   $('#livedCount').innerHTML = `已入住 <b>${state.lived.size}</b> / ${total}`;
   $('#livedFilter').classList.toggle('is-on', state.onlyLived);
+  // 没有入住标记时没有可清的东西，按钮不显示
+  const clearBtn = $('#livedClearBtn');
+  if (clearBtn) clearBtn.hidden = !state.lived.size;
   $('#ownedCount').innerHTML = `已拥有 <b>${state.owned.size}</b> / ${total}`;
   $('#ownedFilter').classList.toggle('is-on', state.onlyOwned);
 }
@@ -2532,6 +2535,16 @@ function clearLived() {
   saveLived();
   return n;
 }
+function confirmClearLived() {
+  if (!state.lived.size) return;
+  if (!window.confirm(`确定清空 ${state.lived.size} 位居民的入住标记？已拥有与暂住不受影响。`)) return;
+  const n = clearLived();
+  const scrollY = window.scrollY;
+  renderPoster();
+  window.scrollTo(0, scrollY);
+  if (state.drawer && state.drawer.kind === 'node') renderDrawer();
+  toast(`已清空 ${n} 人的入住标记`);
+}
 
 function toggleOwned(name) {
   const wasOwned = state.owned.has(name);
@@ -2727,6 +2740,7 @@ $('#livedFilter').addEventListener('click', () => {
   renderPoster();
   toast(state.onlyLived ? '只看已入住居民' : '显示全部居民');
 });
+$('#livedClearBtn').addEventListener('click', confirmClearLived);
 $('#ownedFilter').addEventListener('click', () => {
   state.onlyOwned = !state.onlyOwned;
   renderPoster();

@@ -566,6 +566,10 @@ img{max-width:100%}
 .status-group .lived-count b{color:var(--cinnabar);font-size:12.5px}
 .status-group.owned-group .pill-btn.is-on{background:var(--gold)}
 .status-group.owned-group .lived-count b{color:var(--gold)}
+.status-clear{height:28px;margin:0 2px 0 -5px;padding:0 8px;border:0;border-radius:999px;background:transparent;font-size:11.5px;line-height:28px;font-family:var(--font-sans);color:var(--muted)}
+.status-clear:hover{background:rgba(165,62,47,.1);color:var(--cinnabar)}
+/* 类里设了 display 会盖掉 hidden 的默认隐藏，必须显式写 */
+.status-clear[hidden]{display:none}
 @media print{.status-group{display:none!important}}
 
 .rule-detail{margin:4px 0 0 14px;font-size:11.5px;line-height:1.65;color:var(--ink2)}

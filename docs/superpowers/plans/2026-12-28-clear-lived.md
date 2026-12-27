@@ -48,7 +48,7 @@
 - Consumes: 现有的 `state.lived`（`Set`）、`state.onlyLived`、`saveLived()`。
 - Produces: `clearLived(): number` —— 清空全部入住标记并保存，返回清空的人数；没有标记时返回 0 且不做任何事。
 
-- [ ] **Step 1: 把 `clearLived` 加进测试能取到的清单**
+- [x] **Step 1: 把 `clearLived` 加进测试能取到的清单**
 
 `tests/load-app.js` 的 `API` 数组里，`'resetRulesDraft', 'figureHTML',` 这一行的末尾加上 `'clearLived'`：
 
@@ -56,7 +56,7 @@
   'normalizeImportedRuleset', 'rebuildAppliedVolumes', 'saveRuleset', 'resetRulesDraft', 'figureHTML', 'clearLived',
 ```
 
-- [ ] **Step 2: 写失败的测试**
+- [x] **Step 2: 写失败的测试**
 
 追加到 `tests/engine.test.js` 末尾：
 
@@ -82,12 +82,12 @@ test('清空已入住：没有标记时返回 0', () => {
 });
 ```
 
-- [ ] **Step 3: 运行，确认失败**
+- [x] **Step 3: 运行，确认失败**
 
 Run: `node --test tests/engine.test.js`
 Expected: `ℹ tests 32`、`ℹ pass 30`、`ℹ fail 2`；失败的两项是「清空已入住…」，报错 `app.clearLived is not a function`。
 
-- [ ] **Step 4: 实现 `clearLived()`**
+- [x] **Step 4: 实现 `clearLived()`**
 
 `src/js/poster.js` 里 `toggleLived()` 函数的右花括号之后，加：
 
@@ -104,12 +104,12 @@ function clearLived() {
 }
 ```
 
-- [ ] **Step 5: 运行，确认通过**
+- [x] **Step 5: 运行，确认通过**
 
 Run: `node --test tests/engine.test.js`
 Expected: `ℹ tests 32`、`ℹ pass 32`、`ℹ fail 0`
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add tests/load-app.js tests/engine.test.js src/js/poster.js
@@ -130,7 +130,7 @@ git commit -m "新增 clearLived：清空全部入住标记并保存，同时关
 - Consumes: Task 1 的 `clearLived(): number`。
 - Produces: `confirmClearLived()`（点击处理，无返回值）；顶栏按钮 `#livedClearBtn`。
 
-- [ ] **Step 1: 在 `index.html` 里加按钮**
+- [x] **Step 1: 在 `index.html` 里加按钮**
 
 `<span class="lived-count" id="livedCount">已入住 0 / 258</span>` 这一行的后面加一行：
 
@@ -138,7 +138,7 @@ git commit -m "新增 clearLived：清空全部入住标记并保存，同时关
         <button class="status-clear" id="livedClearBtn" type="button" hidden title="清空全部入住标记（不影响已拥有与暂住）">清空</button>
 ```
 
-- [ ] **Step 2: `poster.js` 里按人数显示按钮**
+- [x] **Step 2: `poster.js` 里按人数显示按钮**
 
 `updateLivedCount()` 里，`$('#livedFilter').classList.toggle('is-on', state.onlyLived);` 之后加：
 
@@ -148,7 +148,7 @@ git commit -m "新增 clearLived：清空全部入住标记并保存，同时关
   if (clearBtn) clearBtn.hidden = !state.lived.size;
 ```
 
-- [ ] **Step 3: 点击处理**
+- [x] **Step 3: 点击处理**
 
 `clearLived()` 的右花括号之后加：
 
@@ -171,7 +171,7 @@ function confirmClearLived() {
 $('#livedClearBtn').addEventListener('click', confirmClearLived);
 ```
 
-- [ ] **Step 4: 样式**
+- [x] **Step 4: 样式**
 
 `src/styles/poster.css` 里 `.status-group.owned-group .lived-count b{color:var(--gold)}` 之后加：
 
@@ -184,7 +184,7 @@ $('#livedClearBtn').addEventListener('click', confirmClearLived);
 
 `margin-left:-5px` 是为了抵掉「已入住 N / 258」右侧 9px 内边距的一半，让两个元素靠拢；按钮隐藏时这条边距不生效，状态组外观不变。
 
-- [ ] **Step 5: README**
+- [x] **Step 5: README**
 
 `README.md` 第 14 行「入住 / 拥有标记」一条的句末（`支持“只看已入住 / 已拥有”。` 的句号之前）改为：
 
@@ -192,12 +192,12 @@ $('#livedClearBtn').addEventListener('click', confirmClearLived);
 - **入住 / 拥有标记**：悬停即可标记“已入住”“已拥有”，顶栏实时统计，支持“只看已入住 / 已拥有”；已入住可在顶栏一键清空（先确认，不影响已拥有）。
 ```
 
-- [ ] **Step 6: 全量验证**
+- [x] **Step 6: 全量验证**
 
 Run: `node --test tests/engine.test.js && node --check src/js/poster.js && python -I scripts/build.py --out "$TEMP/jnrz-dist-check"`
 Expected: `ℹ pass 32`、`ℹ fail 0`；语法检查无输出；构建输出 `built … index.html` 且 `258 portraits referenced, all present`。
 
-- [ ] **Step 7: 浏览器实际操作**
+- [x] **Step 7: 浏览器实际操作**
 
 本地起服务后在浏览器里逐项确认（测完清空该站点的本地存储）：
 
@@ -209,7 +209,7 @@ Expected: `ℹ pass 32`、`ℹ fail 0`；语法检查无输出；构建输出 `b
 6. 刷新页面：计数仍是 0。
 7. 标一个人并标为已拥有，清空并确认：「已拥有」计数不变。
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```bash
 git add index.html src/js/poster.js src/styles/poster.css README.md
