@@ -227,3 +227,61 @@ test('入住上限挪人时不会把配额名额挤爆', () => {
   assert.ok(cityCounts(app, a).huizhou <= 10);
   assert.ok(catCounts(app, a, '农务').huizhou <= 2);
 });
+
+test('settleQuota：腾名额挑提升最大的人先走', () => {
+  const app = loadApp().app;
+  const assignment = { a: 'x', b: 'x', c: 'x', d: 'y' };
+  const cellCount = { x: { 制作: 3 }, y: { 制作: 1 } };
+  const gains = { a: { y: [0, 0, 1] }, b: { y: [0, 0, 3] }, c: { y: [0, 0, 2] }, d: {} };
+  app.settleQuota({
+    cityIds: ['x', 'y'], statAttrs: [['制作', '制作']], effQuotas: { x: { 制作: 1 } }, cellCount, assignment, names: ['a', 'b', 'c', 'd'],
+    candidatesFor: () => ['x', 'y'], scoreFor: (name, cid) => (cid === assignment[name] ? [0, 0, 0] : (gains[name][cid] || [0, -9, 0])),
+    quotaRoomFor: () => true, movable: () => true, qCats: () => ['制作'],
+    compare: (p, q) => Math.sign(p[2] - q[2]), zero: [0, 0, 0],
+    applyMove: (name, to) => { cellCount[assignment[name]].制作--; assignment[name] = to; cellCount[to].制作++; },
+  });
+  assert.deepEqual(plain(assignment), { a: 'x', b: 'y', c: 'y', d: 'y' });
+  assert.equal(cellCount.x.制作, 1);
+});
+
+test('settleQuota：补名额挑提升最大的人先补', () => {
+  const app = loadApp().app;
+  const assignment = { a: 'x', b: 'y', c: 'y', d: 'y' };
+  const cellCount = { x: { 制作: 1 }, y: { 制作: 3 } };
+  const gains = { b: { x: [0, 0, 1] }, c: { x: [0, 0, 5] }, d: { x: [0, -9, 0] } };
+  app.settleQuota({
+    cityIds: ['x', 'y'], statAttrs: [['制作', '制作']], effQuotas: { x: { 制作: 2 } }, cellCount, assignment, names: ['a', 'b', 'c', 'd'],
+    candidatesFor: () => ['x', 'y'], scoreFor: (name, cid) => (cid === assignment[name] ? [0, 0, 0] : (gains[name][cid] || [0, 0, 0])),
+    quotaRoomFor: () => true, movable: () => true, qCats: () => ['制作'],
+    compare: (p, q) => Math.sign(p[2] - q[2]), zero: [0, 0, 0],
+    applyMove: (name, to) => { cellCount[assignment[name]].制作--; assignment[name] = to; cellCount[to].制作++; },
+  });
+  assert.deepEqual(plain(assignment), { a: 'x', b: 'y', c: 'x', d: 'y' });
+  assert.equal(cellCount.x.制作, 2);
+});
+
+test('默认精调 + 配额：只有涉及配额的人移动', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 8 } };
+  const base = baseAssignment(app);
+  const a = app.computeRuleAssignment();
+  for (const [name, cid] of Object.entries(base)) {
+    const involved = app.NODES[name].cats.includes('制作') && cid === 'yingtian';
+    if (!involved) assert.equal(a[name], cid, `${name} 不涉及配额，不应移动`);
+  }
+  assert.equal(catCounts(app, a, '制作').yingtian, 8);
+});
+
+test('配额排在关系之后时，关系都在本府的人不会被挤走', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  ['statue', 'specialty', 'history'].forEach(id => { app.state.ruleChecked[id] = false; });
+  app.state.ruleOrder = app.state.ruleOrder.filter(id => id !== 'quota').concat('quota');
+  app.state.quotas = { yingtian: { 制作: 8 } };
+  const base = baseAssignment(app);
+  const neighbors = name => app.EDGES.filter(e => e.a === name || e.b === name).map(e => (e.a === name ? e.b : e.a));
+  const name = Object.keys(app.NODES).find(n => app.NODES[n].cats.includes('制作') && base[n] === 'yingtian' && neighbors(n).length > 0 && neighbors(n).every(o => base[o] === 'yingtian'));
+  assert.ok(name, '测试数据里应有一位关系都在应天的制作类角色');
+  assert.equal(app.computeRuleAssignment()[name], 'yingtian');
+});

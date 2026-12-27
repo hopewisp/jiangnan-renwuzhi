@@ -1024,6 +1024,48 @@ function compareScoreTuples(a, b) {
   return 0;
 }
 
+// 腾名额 / 补名额：超出或不足的格子里，只在「移动后提升大于 0」的人里挑提升最大的挪，直到该格人数等于名额。
+// 「提升」是同一个人在目标府与当前府的得分序列之差，按当前规则顺序做字典序比较。
+function settleQuota(ctx) {
+  const { cityIds, statAttrs, effQuotas, cellCount, assignment, names, candidatesFor, scoreFor, quotaRoomFor, movable, qCats, compare, zero, applyMove } = ctx;
+  const cells = [];
+  cityIds.forEach(cid => {
+    const row = effQuotas[cid];
+    if (row) statAttrs.forEach(([cat]) => { if (row[cat] != null) cells.push([cid, cat]); });
+  });
+  const gainOf = (name, cid) => {
+    const cur = scoreFor(name, assignment[name]);
+    return scoreFor(name, cid).map((v, i) => v - cur[i]);
+  };
+  for (let guard = 0; guard < 400; guard++) {
+    let pick = null;
+    for (const [cid, cat] of cells) {
+      const n = effQuotas[cid][cat];
+      const cur = cellCount[cid][cat] || 0;
+      if (cur === n) continue;
+      for (const name of names) {
+        if (!movable(name) || !qCats(name).includes(cat)) continue;
+        if (cur > n) {
+          if (assignment[name] !== cid) continue;
+          for (const dest of candidatesFor(name)) {
+            if (dest === cid || !quotaRoomFor(name, dest)) continue;
+            const g = gainOf(name, dest);
+            if (compare(g, zero) <= 0) continue;
+            if (!pick || compare(g, pick.g) > 0) pick = {name, to: dest, g};
+          }
+        } else {
+          if (assignment[name] === cid || !candidatesFor(name).includes(cid) || !quotaRoomFor(name, cid)) continue;
+          const g = gainOf(name, cid);
+          if (compare(g, zero) <= 0) continue;
+          if (!pick || compare(g, pick.g) > 0) pick = {name, to: cid, g};
+        }
+      }
+    }
+    if (!pick) break;
+    applyMove(pick.name, pick.to);
+  }
+}
+
 function computeRuleAssignment() {
   const meta = RULE_META || {};
   const allowed = meta.allowed || {};
@@ -1349,6 +1391,9 @@ function computeRuleAssignment() {
     return cands;
   };
   const curatedBaseline = isCuratedRuleset(state.ruleOrder, state.ruleChecked);
+  // 其余规则为默认精调时，只做配额要求的移动，避免全盘重排
+  const quotaOnly = curatedBaseline;
+  const quotaGain = (name, a, b) => quotaScore(name, a) - quotaScore(name, b);
   // 在候选府里挑最优；返回 null 表示不需要移动
   const bestMoveFor = (name, cands) => {
     if (!cands.length) return null;
@@ -1367,10 +1412,15 @@ function computeRuleAssignment() {
     if (best === cur) return null;
     const cmpCur = curIn ? compareScoreTuples(bestSc, scoreFor(name, cur)) : 1;
     const improves = cmpCur > 0 || (cmpCur === 0 && best === BASE_CITY_OF[name] && cur !== BASE_CITY_OF[name]);
-    return improves ? best : null;
+    // 被迫离开（当前府不在候选里）时仍可移动；否则配额得分必须提高
+    if (!improves || (quotaOnly && curIn && quotaGain(name, best, cur) <= 0)) return null;
+    return best;
   };
+  if (hasQuota) {
+    settleQuota({ cityIds, statAttrs: STAT_ATTRS, effQuotas, cellCount, assignment, names, candidatesFor, scoreFor, quotaRoomFor, movable, qCats, compare: compareScoreTuples, zero: order.map(() => 0), applyMove });
+  }
   const seen = new Set();
-  if (!curatedBaseline) {
+  if (!curatedBaseline || hasQuota) {
     for (let pass = 0; pass < 14; pass++) {
       let changed = false;
       for (const name of names) {
@@ -1417,7 +1467,7 @@ function computeRuleAssignment() {
       }
     };
     repairCaps();
-    for (let cycle = 0; cycle < (curatedBaseline ? 0 : 3); cycle++) {
+    for (let cycle = 0; cycle < (curatedBaseline && !hasQuota ? 0 : 3); cycle++) {
       let changed = false;
       for (const name of names) {
         if (!movable(name)) continue;
