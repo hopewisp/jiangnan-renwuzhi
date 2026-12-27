@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="《江南百景图》江南人物志长卷海报：收入游戏当前版本 258 位居民，配官方立绘、谱系连线与关系考释；支持全人物总卷 / 九府分卷切换、入住与拥有标记、暂住州府、规则拖拽重排与关系名称开关。">
+<title>江南百景图 · 江南人物志（长卷海报）</title>
+<link rel="stylesheet" href="styles/poster.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand"><span class="seal">江南</span><span>江南人物志</span></div>
+    <div class="mode-switch" id="modeNav" role="group" aria-label="视图模式切换"></div>
+    <nav class="tabs" id="tabs" aria-label="分卷切换"></nav>
+    <div class="tools">
+      <div class="search-box">
+        <input id="searchInput" class="search-input" type="search" placeholder="搜索人物姓名" autocomplete="off" aria-label="搜索人物姓名">
+        <div class="search-drop" id="searchDrop"></div>
+      </div>
+      <span class="status-group lived-group">
+        <button class="pill-btn" id="livedFilter" type="button">只看已入住</button>
+        <span class="lived-count" id="livedCount">已入住 0 / 258</span>
+      </span>
+      <span class="status-group owned-group">
+        <button class="pill-btn" id="ownedFilter" type="button">只看已拥有</button>
+        <span class="lived-count" id="ownedCount">已拥有 0 / 258</span>
+      </span>
+    </div>
+  </div>
+  <div class="filters" id="filterRow"></div>
+</header>
+<div class="page-shell">
+  <main class="wrap">
+    <div class="poster-wrap" id="posterWrap">
+      <article class="poster" id="poster"></article>
+    </div>
+  </main>
+</div>
+<div class="rules-mask" id="rulesMask"></div>
+<div class="rules-modal" id="rulesModal" role="dialog" aria-modal="true" aria-label="九府分卷分配规则">
+  <button class="rules-close" id="rulesClose" type="button" aria-label="关闭分配规则">✕</button>
+  <div id="rulesBody"></div>
+</div>
+<div class="rules-mask" id="dataMask"></div>
+<div class="rules-modal data-modal" id="dataModal" role="dialog" aria-modal="true" aria-label="数据导入导出">
+  <button class="rules-close" id="dataClose" type="button" aria-label="关闭数据导入导出">✕</button>
+  <div id="dataBody"></div>
+</div>
+<input type="file" id="dataFileInput" accept="application/json,.json" hidden>
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer" aria-live="polite"></aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="data/app-data.js"></script>
+<script src="scripts/poster.js"></script>
+</body>
+</html>
