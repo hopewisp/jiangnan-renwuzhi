@@ -534,3 +534,15 @@ test('建筑表渲染：天赋点名的带 ●，铜矿不带；计数与筛选�
   assert.match(filters, /class="bt-chip is-on" data-bt-cat="农务"/);
   assert.match(filters, /value="max" selected/);
 });
+
+test('天赋按条拆分：只有一个前提条件时合并成一行（含带逗号的条件）', () => {
+  const app = loadApp().app;
+  ['柯有樵', '鹿经纬', '段成式', '黄道婆', '丘阿芥'].forEach(n => {
+    const html = app.talentLines(app.NODES[n].talentDesc, n);
+    assert.doesNotMatch(html, /talent-idx/, `${n} 应显示为一行`);
+  });
+  ['钟馗', '道济', '干将', '莫邪', '徐达', '常柏君', '卫铄'].forEach(n => {
+    const html = app.talentLines(app.NODES[n].talentDesc, n);
+    assert.match(html, /talent-idx/, `${n} 有多个前提条件，应分条显示`);
+  });
+});

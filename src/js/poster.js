@@ -499,7 +499,8 @@ function splitTalentDesc(text, name) {
 }
 function splitTalentCondition(line) {
   const t = String(line || '');
-  let m = t.match(/^([^，。；;]{2,40}?(?:时|后|中|内|前|间))[，,：:]\s*(.+)$/);
+  // 前提条件里可能带逗号（如「入住城市或小镇，且空闲时」「负责丝织坊，绣坊，云锦织坊工作时」），句号/分号才算断开
+  let m = t.match(/^([^。；;]{2,60}?(?:时|后|中|内|前|间))[，,：:]\s*(.+)$/);
   if (m) return {cond: m[1], eff: m[2]};
   m = t.match(/^((?:若|如果|当|每)[^，。；;]{1,40})[，,]\s*(.+)$/);
   if (m) return {cond: m[1], eff: m[2]};
