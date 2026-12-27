@@ -37,15 +37,17 @@ EDGES.forEach(e => {
 });
 const RULE_META = window.RULE_META || {allowed:{}, statueCities:{}, toushi:[]};
 const CURATED_ORDER = ['unique','building','statue','specialty','relation','history'];
-const CURATED_CHECKED = {unique:true, owned:false, unlocked:false, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true};
-const RULE_ORDER_DEFAULT = ['unique','owned','unlocked','building','dev','balance','statue','specialty','relation','history'];
+const CURATED_CHECKED = {unique:true, owned:false, unlocked:false, caps:true, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true};
+const RULE_ORDER_DEFAULT = ['unique','owned','unlocked','building','dev','balance','statue','specialty','relation','history','caps'];
 const RULE_CHECK_IDS = RULE_ORDER_DEFAULT.concat(['rare','toushi']);
 const RULE_CHECKED_DEFAULT = Object.assign({}, CURATED_CHECKED);
-const EARLY_ORDER = ['unique','owned','unlocked','building','dev','balance','statue','relation','specialty','history'];
-const EARLY_CHECKED = {unique:true, owned:true, unlocked:true, building:true, rare:true, toushi:true, dev:true, balance:false, statue:true, relation:true, specialty:false, history:true};
+const EARLY_ORDER = ['unique','owned','unlocked','building','dev','balance','statue','relation','specialty','history','caps'];
+const EARLY_CHECKED = {unique:true, owned:true, unlocked:true, caps:true, building:true, rare:true, toushi:true, dev:true, balance:false, statue:true, relation:true, specialty:false, history:true};
 const DEFAULT_UNLOCKED = ['yingtian','suzhou'];
 function legacyRuleChecked(id, src, oldVer) {
   if (src && typeof src[id] === 'boolean') return src[id];
+  // 入住上限在可以勾选之前始终生效，旧数据里没有它的勾选状态，按已勾选处理
+  if (id === 'caps') return true;
   if (id === 'rare' || id === 'toushi') {
     if (src && typeof src.building === 'boolean') return src.building;
     return !!CURATED_CHECKED[id];
@@ -57,7 +59,7 @@ function normalizeRuleOrder(arr) {
   RULE_ORDER_DEFAULT.forEach(id => { if (!a.includes(id)) a.push(id); });
   return a;
 }
-const RULE_NAMES = {unique:'唯一归属', owned:'仅按已拥有分配', unlocked:'已解锁州府优先', building:'天赋建筑与特殊去重', rare:'稀有建筑优先', toushi:'投食槽类特殊去重', dev:'开荒发展优先', balance:'州府均衡与人才补缺', statue:'雕像与地标优先', specialty:'州府特色优先', relation:'人物关系尽量同府', history:'历史与故事补齐'};
+const RULE_NAMES = {unique:'唯一归属', owned:'仅按已拥有分配', unlocked:'已解锁州府优先', building:'天赋建筑与特殊去重', rare:'稀有建筑优先', toushi:'投食槽类特殊去重', dev:'开荒发展优先', balance:'州府均衡与人才补缺', statue:'雕像与地标优先', specialty:'州府特色优先', relation:'人物关系尽量同府', history:'历史与故事补齐', caps:'各府入住上限'};
 function isRuleEnabled(checked, id) {
   if (!checked) return false;
   if (id === 'building') return !!(checked.building || checked.rare || checked.toushi);
@@ -183,6 +185,20 @@ function capsKey(obj) {
   const o = obj || {};
   return EIGHT_CITY_IDS.filter(id => o[id] != null).map(id => id + ':' + o[id]).join(',');
 }
+// 入住上限规则勾选后，填写的数值才参与分配；取消勾选时数值保留但不生效
+function capsEnabled(checked) {
+  return !!(checked && checked.caps);
+}
+function effectiveCaps(values, checked) {
+  const out = {};
+  const o = capsEnabled(checked) ? (values || {}) : {};
+  EIGHT_CITY_IDS.forEach(id => {
+    const raw = o[id];
+    const n = Number(raw);
+    if (raw !== '' && raw != null && Number.isFinite(n) && n >= 1) out[id] = Math.floor(n);
+  });
+  return out;
+}
 function rulesDraftDirty() {
   if (!state.rulesApplied) {
     if (state.ruleOrder.join(',') !== RULE_ORDER_DEFAULT.join(',')) return true;
@@ -203,10 +219,12 @@ function isDefaultRuleset(order, checked) {
   return order.join(',') === RULE_ORDER_DEFAULT.join(',') &&
     RULE_CHECK_IDS.every(id => !!checked[id] === !!RULE_CHECKED_DEFAULT[id]);
 }
+// 入住上限是叠加在各规则之上的硬性条件，不参与「默认精调分配」的判定
+const PRIORITY_RULE_IDS = RULE_CHECK_IDS.filter(id => id !== 'caps');
 function isCuratedRuleset(order, checked) {
-  const active = order.filter(id => id === 'unique' || isRuleEnabled(checked, id));
+  const active = order.filter(id => id === 'unique' || (id !== 'caps' && isRuleEnabled(checked, id)));
   return active.join(',') === CURATED_ORDER.join(',') &&
-    RULE_CHECK_IDS.every(id => !!checked[id] === !!CURATED_CHECKED[id]);
+    PRIORITY_RULE_IDS.every(id => !!checked[id] === !!CURATED_CHECKED[id]);
 }
 function applyPresetDraft(name) {
   if (name === 'early') {
@@ -242,7 +260,7 @@ function ownedOnlyDisplay() {
 }
 function rebuildAppliedVolumes() {
   if (!(state.rulesApplied && state.appliedOrder && state.appliedChecked)) { customEightVols = null; return false; }
-  if (isCuratedRuleset(state.appliedOrder, state.appliedChecked) && !(state.appliedCaps && Object.keys(state.appliedCaps).length)) {
+  if (isCuratedRuleset(state.appliedOrder, state.appliedChecked) && !Object.keys(effectiveCaps(state.appliedCaps, state.appliedChecked)).length) {
     customEightVols = null;
     return false;
   }
@@ -928,6 +946,13 @@ let RULES_HTML = `<div class="rules-box">
       </li>
       <li data-rule="relation"><i>5</i><b>人物关系尽量同府</b>：让互为关系的人物尽量同府；实在无法同府时保留「跨府 · 目标府」提示。</li>
       <li data-rule="history"><i>6</i><b>历史与故事补齐</b>：依据简介中的籍贯与故事地点补齐归属；无明确线索时沿用默认归属（若后面还有规则，可继续调整）。</li>
+      <li data-rule="caps"><i>11</i><b>各府入住上限</b>：为各州府设定入住人数上限，超出的人会迁往仍有空位且规则损失最小的州府；留空 = 不限，修改后需重新点「按当前规则重排」。
+        <div class="cap-panel">
+          <div class="cap-grid"></div>
+          <div class="cap-foot"><span class="cap-hint"></span><button type="button" class="cap-clear" id="capClearBtn">清空上限</button></div>
+          <div class="cap-warn" id="capWarn"></div>
+        </div>
+      </li>
     </ol>
   </div>`;
 
@@ -1234,13 +1259,8 @@ function computeRuleAssignment() {
     }
   }
 
-  // 各府入住上限：超限人员迁往仍有空位且规则损失最小的州府，再在限额内做局部优化
-  const caps = {};
-  EIGHT_CITY_IDS.forEach(id => {
-    const raw = state.cityCaps ? state.cityCaps[id] : null;
-    const n = Number(raw);
-    if (raw !== '' && raw != null && Number.isFinite(n) && n >= 1) caps[id] = Math.floor(n);
-  });
+  // 各府入住上限（仅在规则勾选时生效）：超限人员迁往仍有空位且规则损失最小的州府，再在限额内做局部优化
+  const caps = effectiveCaps(state.cityCaps, state.ruleChecked);
   if (Object.keys(caps).length) {
     const counts = {};
     cityIds.forEach(c => { counts[c] = 0; });
@@ -1572,6 +1592,7 @@ function buildCustomEightVolumes(assignment) {
 }
 
 function capDraftDeficit() {
+  if (!capsEnabled(state.ruleChecked)) return null;
   const vals = EIGHT_CITY_IDS.map(id => state.cityCaps[id]);
   if (vals.some(v => v == null)) return null;
   const nums = vals.map(Number);
@@ -1594,10 +1615,11 @@ function applyRuleset() {
   const nextChecked = Object.assign({}, state.ruleChecked, {unique: true});
   const nextUnlocked = state.unlockedCities.slice();
   const nextCaps = Object.assign({}, state.cityCaps);
-  const hasCaps = Object.keys(nextCaps).length > 0;
+  const effCaps = effectiveCaps(nextCaps, nextChecked);
+  const hasCaps = Object.keys(effCaps).length > 0;
   const nextCustom = (isCuratedRuleset(nextOrder, nextChecked) && !hasCaps) ? null : buildCustomEightVolumes(computeRuleAssignment());
   if (nextCustom) {
-    const overflow = capOverflowInfo(nextCustom, nextCaps);
+    const overflow = capOverflowInfo(nextCustom, effCaps);
     if (overflow.over) {
       const warnEl = $('#capWarn');
       if (warnEl) {
@@ -1664,12 +1686,13 @@ function capOverflowInfo(vols, caps) {
 }
 function computeRulesStatusText() {
   const appliedBase = state.rulesApplied && state.appliedOrder ? isCuratedRuleset(state.appliedOrder, state.appliedChecked) : false;
-  const appliedActive = state.appliedOrder ? state.appliedOrder.filter(id => id !== 'unique' && isRuleEnabled(state.appliedChecked, id)) : [];
+  const appliedActive = state.appliedOrder ? state.appliedOrder.filter(id => id !== 'unique' && id !== 'caps' && isRuleEnabled(state.appliedChecked, id)) : [];
   const dirty = rulesDraftDirty();
   if (dirty) return '规则已改动，尚未应用（点击「按当前规则重排」后生效）';
   if (state.rulesApplied) {
-    const baseText = appliedBase ? '当前：默认精调分配' : `当前：已重排（生效优先级：${appliedActive.map(id => RULE_NAMES[id]).join(' → ') || '仅唯一归属'}）`;
-    const overflow = capOverflowInfo(customEightVols, state.appliedCaps);
+    const effCaps = effectiveCaps(state.appliedCaps, state.appliedChecked);
+    const baseText = (appliedBase ? '当前：默认精调分配' : `当前：已重排（生效优先级：${appliedActive.map(id => RULE_NAMES[id]).join(' → ') || '仅唯一归属'}）`) + (Object.keys(effCaps).length ? ' · 各府入住上限已生效' : '');
+    const overflow = capOverflowInfo(customEightVols, effCaps);
     return overflow.over ? `${baseText} · 上限不足：${overflow.over} 人超出上限（${overflow.detail.join('、')}）` : baseText;
   }
   return '当前：默认精调分配（尚未重排）';
@@ -1701,6 +1724,17 @@ function buildRulesHTML() {
         return `<label class="unlock-city${ck ? ' is-on' : ''}"><input type="checkbox" data-unlock-city="${c.id}"${ck ? ' checked' : ''}><span>${esc(c.meta.short)}</span></label>`;
       }).join('');
     }
+    if (id === 'caps') {
+      const grid = li.querySelector('.cap-grid');
+      if (grid) grid.innerHTML = BASE_EIGHT_VOLS.map(c => {
+        const val = state.cityCaps[c.id] != null ? state.cityCaps[c.id] : '';
+        return `<label class="cap-item"><span>${esc(c.meta.short)}</span><input type="number" min="1" step="1" inputmode="numeric" placeholder="不限" data-city-cap="${c.id}" value="${val}"></label>`;
+      }).join('');
+      const hint = li.querySelector('.cap-hint');
+      if (hint) hint.textContent = on ? '' : '未勾选：上限暂不生效，已填数值会保留';
+      const warn = li.querySelector('.cap-warn');
+      if (warn) warn.textContent = capWarnText();
+    }
     const numEl = li.querySelector(':scope > i');
     if (numEl) numEl.textContent = String(idx + 1);
     const ctrl = document.createElement('span');
@@ -1731,14 +1765,6 @@ function buildRulesHTML() {
     list.appendChild(li);
   });
   const status = computeRulesStatusText();
-  const capBox = document.createElement('div');
-  capBox.className = 'city-cap-box';
-  const capInputs = BASE_EIGHT_VOLS.map(c => {
-    const val = state.cityCaps[c.id] != null ? state.cityCaps[c.id] : '';
-    return `<label class="cap-item"><span>${esc(c.meta.short)}</span><input type="number" min="1" step="1" inputmode="numeric" placeholder="不限" data-city-cap="${c.id}" value="${val}"></label>`;
-  }).join('');
-  capBox.innerHTML = `<div class="cap-head"><b>各府入住上限</b><span>留空 = 不限（修改后需重新点「按当前规则重排」）</span><button type="button" class="cap-clear" id="capClearBtn">清空上限</button></div><div class="cap-grid">${capInputs}</div><div class="cap-warn" id="capWarn"></div>`;
-  box.appendChild(capBox);
   const actions = document.createElement('div');
   actions.className = 'rules-actions';
   actions.innerHTML = `<div class="rules-presets"><span>预设：</span><button type="button" class="preset-btn" data-rules-preset="early">初期开荒（推荐）</button><button type="button" class="preset-btn" data-rules-preset="mid">中后期九府</button></div>
@@ -1747,20 +1773,18 @@ function buildRulesHTML() {
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
       <button type="button" class="rule-btn primary" id="rulesApplyBtn">按当前规则重排</button>
     </div>
-    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，始终生效；其余规则按当前顺序依次比较。</div>`;
+    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则按当前顺序依次比较。</div>`;
   box.appendChild(actions);
-  updateCapWarn();
   return box.outerHTML;
+}
+function capWarnText() {
+  const info = capDraftDeficit();
+  if (!info) return '';
+  return `9 个州府上限合计 ${info.sum} 人，少于${info.ownedOnly ? `当前已拥有 ${info.need} 人` : ` ${info.need} 人`}，至少 ${info.deficit} 人无法满足上限；请先修改各府上限后再点「按当前规则重排」。${info.ownedOnly ? '（「仅按已拥有分配」只分配已拥有角色）' : ''}`;
 }
 function updateCapWarn() {
   const el = $('#capWarn');
-  if (!el) return;
-  const info = capDraftDeficit();
-  if (info) {
-    el.textContent = `9 个州府上限合计 ${info.sum} 人，少于${info.ownedOnly ? `当前已拥有 ${info.need} 人` : ` ${info.need} 人`}，至少 ${info.deficit} 人无法满足上限；请先修改各府上限后再点「按当前规则重排」。${info.ownedOnly ? '（「仅按已拥有分配」只分配已拥有角色）' : ''}`;
-  } else {
-    el.textContent = '';
-  }
+  if (el) el.textContent = capWarnText();
 }
 
 function syncRuleGroupMaster() {

@@ -649,14 +649,14 @@ img{max-width:100%}
 .preset-btn{height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(83,64,39,.28);background:#fffdf7;color:var(--ink2);font-size:11.5px;font-family:var(--font-sans);cursor:pointer}
 .preset-btn:hover{border-color:var(--cinnabar);color:var(--cinnabar);background:#fbe9df}
 
-/* 各府入住上限 */
-.city-cap-box{margin:10px 0 0;padding:9px 11px 8px;border:1px solid rgba(83,64,39,.14);border-radius:7px;background:rgba(250,244,230,.55)}
-.cap-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-family:var(--font-sans);font-size:11px;color:var(--muted);margin-bottom:7px}
-.cap-head b{font-family:var(--font-serif);font-size:13px;color:var(--ink)}
-.cap-clear{margin-left:auto;border:0;background:transparent;color:var(--cinnabar);font-size:11px;cursor:pointer;padding:1px 4px;border-radius:4px}
-.cap-clear:hover{background:rgba(165,62,47,.08)}
+/* 各府入住上限（规则条目内的面板） */
+.cap-panel{margin:7px 0 2px;padding:8px 9px 6px;border:1px solid rgba(83,64,39,.14);border-radius:7px;background:rgba(250,244,230,.55)}
 .cap-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 10px}
 .cap-item{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fffdf7;border:1px solid rgba(83,64,39,.16);border-radius:6px;padding:3px 7px;font-size:11px;font-family:var(--font-sans);color:var(--ink2)}
 .cap-item input{width:62px;border:0;border-bottom:1px solid rgba(83,64,39,.22);background:transparent;font-size:11px;font-family:var(--font-sans);text-align:right;color:var(--ink);outline:none;padding:1px 2px}
 .cap-item input:focus{border-bottom-color:var(--cinnabar)}
-.cap-warn{margin-top:5px;font-size:10.5px;color:var(--cinnabar);font-family:var(--font-sans);line-height:1.5}
+.cap-foot{display:flex;align-items:center;gap:10px;margin-top:6px;font-family:var(--font-sans);font-size:10.5px;line-height:1.5;color:var(--muted)}
+.cap-hint{margin-right:auto}
+.cap-clear{border:0;background:transparent;color:var(--cinnabar);font-size:11px;cursor:pointer;padding:1px 4px;border-radius:4px}
+.cap-clear:hover{background:rgba(165,62,47,.08)}
+.cap-warn{margin-top:4px;font-size:10.5px;color:var(--cinnabar);font-family:var(--font-sans);line-height:1.5}
