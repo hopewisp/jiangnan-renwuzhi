@@ -1030,7 +1030,12 @@ let RULES_HTML = `<div class="rules-box">
           <label class="rule-subitem"><input type="checkbox" data-rule-check="rare"><span><b>稀有建筑优先</b>：点名多个建筑时，优先安排到最稀有建筑所在的州府（如上官婉儿→印刷厂仅扬州→扬州；花宜芳→子衿衣阁仅绍兴→绍兴）；关闭后可按任一对应建筑州府分配。</span></label>
           <label class="rule-subitem"><input type="checkbox" data-rule-check="toushi"><span><b>投食槽类特殊去重</b>：史立清、燕阿紫、钟驰、邓远鹄、桃朵儿、高优 6 位投食槽类角色，每府至多安排 1 人。</span></label>
         </div>
-        <details class="rule-detail"><summary>查看天赋建筑的可用州府</summary><p class="rule-sub">只列有居民天赋点名的建筑 / 场所（「天赋建筑限定」用到的）；没有任何天赋用到的建筑，例如铜矿，不在此列。</p><table class="rule-table"><thead><tr><th>类别</th><th>建筑</th><th>可用州府</th></tr></thead><tbody><tr><td rowspan="4">通用</td><td>宅邸</td><td>应天、苏州、杭州</td></tr><tr><td>炼丹炉</td><td>应天、苏州、杭州、扬州、宁波</td></tr><tr><td>寿材店</td><td>应天、苏州、杭州、松江、徽州、宁波</td></tr><tr><td>药铺</td><td>应天、苏州、杭州、松江、徽州、扬州、宁波</td></tr><tr><td rowspan="15">农务</td><td>农田</td><td>应天、杭州</td></tr><tr><td>改良农田</td><td>松江</td></tr><tr><td>油菜花田</td><td>徽州</td></tr><tr><td>茶园</td><td>杭州、徽州、绍兴、宁波</td></tr><tr><td>草药田</td><td>应天、苏州、杭州、扬州、宁波</td></tr><tr><td>黏土矿</td><td>应天、苏州、杭州、扬州、绍兴</td></tr><tr><td>鱼塘</td><td>应天、杭州</td></tr><tr><td>蟹塘</td><td>松江、扬州</td></tr><tr><td>养鸭场</td><td>苏州、绍兴、宁波</td></tr><tr><td>养猪场</td><td>徽州</td></tr><tr><td>羊圈</td><td>绍兴</td></tr><tr><td>林场</td><td>应天、苏州、松江、扬州</td></tr><tr><td>竹林</td><td>杭州、徽州、绍兴</td></tr><tr><td>桐油种植园</td><td>应天、苏州、杭州、徽州、宁波</td></tr><tr><td>漆树林</td><td>应天、苏州、杭州、徽州、扬州、绍兴、宁波</td></tr><tr><td rowspan="14">制作</td><td>织布坊</td><td>应天、绍兴</td></tr><tr><td>标布作坊</td><td>松江</td></tr><tr><td>云锦织坊</td><td>应天</td></tr><tr><td>丝织坊、绣坊</td><td>苏州、杭州</td></tr><tr><td>裁缝铺</td><td>应天、杭州、绍兴</td></tr><tr><td>子衿衣阁</td><td>绍兴</td></tr><tr><td>造纸厂</td><td>应天、苏州、松江、扬州</td></tr><tr><td>油纸厂</td><td>应天、苏州、杭州、徽州、宁波</td></tr><tr><td>印刷厂</td><td>扬州</td></tr><tr><td>玉器工坊、香粉厂</td><td>扬州</td></tr><tr><td>琥珀酒坊、锦绣饰坊</td><td>绍兴</td></tr><tr><td>铁矿场、冶铁工坊、兵器工坊</td><td>苏州、杭州、徽州、扬州、绍兴、宁波</td></tr><tr><td>锯木厂</td><td>应天、苏州、松江、扬州</td></tr><tr><td>画室</td><td>应天、苏州、杭州、松江、徽州、绍兴、宁波</td></tr><tr><td rowspan="6">商业</td><td>布匹店</td><td>应天、绍兴</td></tr><tr><td>丝绸店</td><td>苏州、杭州</td></tr><tr><td>渔具店</td><td>苏州、杭州</td></tr><tr><td>标布店</td><td>松江</td></tr><tr><td>铜镜店</td><td>苏州、杭州、徽州、扬州、绍兴、宁波</td></tr><tr><td>书局</td><td>八府（除鸡鸣山）</td></tr><tr><td rowspan="10">场所</td><td>码头（船运）</td><td>应天、苏州、杭州、松江、徽州、扬州、绍兴、宁波、鸡鸣山</td></tr><tr><td>越州商行（绍兴商行）</td><td>绍兴</td></tr><tr><td>扬州府漕运</td><td>扬州</td></tr><tr><td>徽商经营</td><td>徽州</td></tr><tr><td>川沙堡、仓城</td><td>松江</td></tr><tr><td>步天观星、星宿关卡</td><td>鸡鸣山</td></tr><tr><td>宁波商船、水上建筑 / 船只（造船）</td><td>宁波</td></tr><tr><td>桃花村</td><td>应天</td></tr><tr><td>灭火工作</td><td>松江</td></tr><tr><td>投食槽</td><td>除鸡鸣山外八府（同类每府至多一人）</td></tr></tbody></table></details>
+        <details class="rule-detail building-detail"><summary>查看全部建筑可用州府</summary>
+          <p class="rule-sub">全部建筑与可建造州府（来源：《江南百景图_建筑州府对照表》）；<b class="bt-mark">●</b> 表示有居民天赋点名、分配规则会用到的建筑；「场所」是游戏玩法地点（码头、商行、漕运等），也参与天赋建筑限定。</p>
+          <div class="bt-filters"></div>
+          <div class="bt-count"></div>
+          <table class="rule-table bt-table"><thead><tr><th>类别</th><th>建筑</th><th>可用州府</th><th>州府数</th></tr></thead><tbody></tbody></table>
+        </details>
       </li>
       <li data-rule="balance"><i>5</i><b>州府均衡与人才补缺</b>：优先补齐各府缺少的天赋（农务、建造、制作、理财、探险），并疏散人数或独行扎堆的州府；鸡鸣山不参与均衡。若「人物关系尽量同府」排在其前，不会拆散已有（已拥有）关系的人，只调整无关系可牵引者；若「历史与故事补齐」排在其前，有明确历史线索的人不会被挪走，无线索或线索打平的人再由本规则继续分配。</li>
       <li data-rule="statue"><i>3</i><b>雕像与地标优先</b>：在允许的州府中，优先去有对应雕像 / 地标祝福的州府（如罗素月 → 苏州白公狸、李星罗 → 应天桃花村）；不会突破『天赋建筑限定』划定的范围。
@@ -1059,6 +1064,63 @@ let RULES_HTML = `<div class="rules-box">
       </li>
     </ol>
   </div>`;
+
+/* ---------- 全部建筑可用州府表（可筛选） ---------- */
+// 数据来自 window.BUILDINGS：附件《江南百景图_建筑州府对照表》+ 天赋点名的场所 / 书局；talent=true 表示有居民天赋点名
+const BUILDINGS = window.BUILDINGS || [];
+const BT_CATS = ['农务', '制作', '商业', '其他', '场所'];
+const buildingFilter = { cat: 'all', op: 'any', n: 2 };   // op: any 不限 / max 不超过 n 个 / eq 正好 n 个
+function filterBuildings() {
+  return BUILDINGS.filter(b => {
+    if (buildingFilter.cat !== 'all' && b.cat !== buildingFilter.cat) return false;
+    if (buildingFilter.op === 'max') return b.cities.length <= buildingFilter.n;
+    if (buildingFilter.op === 'eq') return b.cities.length === buildingFilter.n;
+    return true;
+  });
+}
+function buildingFiltersHTML() {
+  const chips = [['all', '全部']].concat(BT_CATS.map(c => [c, c]))
+    .map(([id, label]) => `<button type="button" class="bt-chip${buildingFilter.cat === id ? ' is-on' : ''}" data-bt-cat="${id}" aria-pressed="${buildingFilter.cat === id}">${label}</button>`).join('');
+  const opOpts = [['any', '不限'], ['max', '不超过'], ['eq', '正好']]
+    .map(([v, l]) => `<option value="${v}"${buildingFilter.op === v ? ' selected' : ''}>${l}</option>`).join('');
+  const maxN = Math.max(1, ...BUILDINGS.map(b => b.cities.length));
+  const numOpts = Array.from({ length: maxN }, (_, i) => i + 1)
+    .map(n => `<option value="${n}"${buildingFilter.n === n ? ' selected' : ''}>${n}</option>`).join('');
+  return `<span class="bt-label">类别</span><span class="bt-chips">${chips}</span>
+    <span class="bt-label">可用州府数</span>
+    <select id="btOp" class="bt-select" aria-label="可用州府数条件">${opOpts}</select>
+    <select id="btNum" class="bt-select" aria-label="可用州府数"${buildingFilter.op === 'any' ? ' disabled' : ''}>${numOpts}</select><span class="bt-unit">个</span>`;
+}
+function buildingCountText() {
+  return `共 ${BUILDINGS.length} 个建筑，当前显示 ${filterBuildings().length} 个`;
+}
+function buildingTableBodyHTML() {
+  const vis = filterBuildings();
+  if (!vis.length) return '<tr><td colspan="4" class="bt-empty">没有符合条件的建筑</td></tr>';
+  const rows = [];
+  for (let i = 0; i < vis.length;) {
+    let j = i;
+    while (j < vis.length && vis[j].cat === vis[i].cat) j++;
+    for (let k = i; k < j; k++) {
+      const b = vis[k];
+      const mark = b.talent ? `<span class="bt-mark" title="有居民天赋点名，分配规则会用到">●</span>` : '';
+      rows.push(`<tr>${k === i ? `<td rowspan="${j - i}">${esc(b.cat)}</td>` : ''}<td>${esc(b.name)}${mark}</td><td>${esc(b.cities.join('、'))}</td><td class="bt-n">${b.cities.length}</td></tr>`);
+    }
+    i = j;
+  }
+  return rows.join('');
+}
+// 筛选变化时只重画筛选条、计数和表体，不重绘整个弹窗（保留展开状态和滚动位置）
+function refreshBuildingTable() {
+  const li = document.querySelector('#rulesBody li[data-rule="building"]');
+  if (!li) return;
+  const filters = li.querySelector('.bt-filters');
+  if (filters) filters.innerHTML = buildingFiltersHTML();
+  const tbody = li.querySelector('.bt-table tbody');
+  if (tbody) tbody.innerHTML = buildingTableBodyHTML();
+  const count = li.querySelector('.bt-count');
+  if (count) count.textContent = buildingCountText();
+}
 
 /* ---------- 规则重排引擎 ---------- */
 const RULE_TYPE_PRIORITY = {history:0, legend:1, adapted:2, original:3};
@@ -2000,6 +2062,14 @@ function buildRulesHTML() {
       const warn = li.querySelector('.quota-warn');
       if (warn) warn.textContent = quotaPanelWarnText();
     }
+    if (id === 'building') {
+      const filters = li.querySelector('.bt-filters');
+      if (filters) filters.innerHTML = buildingFiltersHTML();
+      const btBody = li.querySelector('.bt-table tbody');
+      if (btBody) btBody.innerHTML = buildingTableBodyHTML();
+      const btCount = li.querySelector('.bt-count');
+      if (btCount) btCount.textContent = buildingCountText();
+    }
     const numEl = li.querySelector(':scope > i');
     if (numEl) numEl.textContent = String(idx + 1);
     const ctrl = document.createElement('span');
@@ -2658,6 +2728,8 @@ document.addEventListener('click', ev => {
   }
   const dataCloseBtn = ev.target.closest('#dataClose');
   if (dataCloseBtn) { closeDataModal(); return; }
+  const btCatBtn = ev.target.closest('[data-bt-cat]');
+  if (btCatBtn) { buildingFilter.cat = btCatBtn.dataset.btCat; refreshBuildingTable(); return; }
   const confirmOkBtn = ev.target.closest('#confirmOk');
   if (confirmOkBtn) { closeConfirm(true); return; }
   const confirmCancelBtn = ev.target.closest('#confirmCancel');
@@ -2805,6 +2877,15 @@ document.addEventListener('input', ev => {
   refreshRulesStatusLine();
 });
 document.addEventListener('change', ev => {
+  const btOpEl = ev.target.closest('#btOp');
+  if (btOpEl) { buildingFilter.op = btOpEl.value; refreshBuildingTable(); return; }
+  const btNumEl = ev.target.closest('#btNum');
+  if (btNumEl) {
+    const n = parseInt(btNumEl.value, 10);
+    if (Number.isFinite(n) && n >= 1) buildingFilter.n = n;
+    refreshBuildingTable();
+    return;
+  }
   const qCell = ev.target.closest('[data-quota-city]');
   if (qCell) {
     const n = setQuotaDraft(qCell.dataset.quotaCity, qCell.dataset.quotaCat, qCell.value);

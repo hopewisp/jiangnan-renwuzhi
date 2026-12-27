@@ -472,3 +472,53 @@ test('确认框：确定 resolve(true)，取消 resolve(false)', async () => {
   app.closeConfirm(true);
   assert.equal(await q, true);
 });
+
+test('建筑表数据：全量 128 条，天赋点名 57 条带标记', () => {
+  const app = loadApp().app;
+  assert.equal(app.BUILDINGS.length, 128);
+  assert.equal(app.BUILDINGS.filter(b => b.talent).length, 57);
+  const cnt = {};
+  app.BUILDINGS.forEach(b => { cnt[b.cat] = (cnt[b.cat] || 0) + 1; });
+  assert.deepEqual(plain(cnt), { 农务: 24, 制作: 46, 商业: 44, 其他: 1, 场所: 13 });
+  const tong = app.BUILDINGS.find(b => b.name === '铜矿');
+  assert.deepEqual(plain(tong), { cat: '农务', name: '铜矿', cities: ['苏州', '杭州', '徽州', '扬州', '绍兴', '宁波'], talent: false });
+});
+
+test('建筑筛选：按类别、按可用州府数（不超过 / 正好）', () => {
+  const app = loadApp().app;
+  const f = app.buildingFilter;
+  f.cat = '农务'; f.op = 'any';
+  assert.equal(app.filterBuildings().length, 24);
+  f.cat = '场所';
+  assert.equal(app.filterBuildings().length, 13);
+  f.cat = 'all'; f.op = 'max'; f.n = 2;
+  const le2 = app.filterBuildings();
+  assert.equal(le2.length, app.BUILDINGS.filter(b => b.cities.length <= 2).length);
+  assert.ok(le2.every(b => b.cities.length <= 2));
+  assert.equal(le2.some(b => b.name === '铜矿'), false);
+  f.op = 'eq'; f.n = 1;
+  assert.ok(app.filterBuildings().every(b => b.cities.length === 1));
+  f.cat = '农务'; f.n = 1;
+  const eq = app.filterBuildings();
+  assert.ok(eq.length > 0 && eq.every(b => b.cat === '农务' && b.cities.length === 1));
+  // 没有结果
+  f.cat = '场所'; f.op = 'eq'; f.n = 2;
+  assert.equal(app.filterBuildings().length, 0);
+  assert.match(app.buildingTableBodyHTML(), /bt-empty/);
+});
+
+test('建筑表渲染：天赋点名的带 ●，铜矿不带；计数与筛选一致', () => {
+  const app = loadApp().app;
+  const f = app.buildingFilter;
+  f.cat = 'all'; f.op = 'any'; f.n = 2;
+  const html = app.buildingTableBodyHTML();
+  assert.match(html, /农田<span class="bt-mark"[^>]*>●<\/span>/);
+  assert.match(html, /铜矿<\/td>/);
+  assert.equal(app.buildingCountText(), '共 128 个建筑，当前显示 128 个');
+  f.cat = '农务'; f.op = 'max'; f.n = 2;
+  const n = app.filterBuildings().length;
+  assert.equal(app.buildingCountText(), `共 128 个建筑，当前显示 ${n} 个`);
+  const filters = app.buildingFiltersHTML();
+  assert.match(filters, /class="bt-chip is-on" data-bt-cat="农务"/);
+  assert.match(filters, /value="max" selected/);
+});

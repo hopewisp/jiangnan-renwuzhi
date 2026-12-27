@@ -19,10 +19,10 @@ const API = [
   'quotaRowsHTML', 'quotaRowSumHTML', 'setQuotaDraft',
   'capDraftDeficit', 'capOverflowInfo', 'isCuratedRuleset', 'normalizeRuleOrder', 'rulesDraftDirty', 'computeRulesStatusText',
   'normalizeImportedRuleset', 'rebuildAppliedVolumes', 'saveRuleset', 'resetRulesDraft', 'figureHTML', 'clearLived',
-  'confirmDialog', 'closeConfirm',
+  'confirmDialog', 'closeConfirm', 'BUILDINGS', 'filterBuildings', 'buildingFiltersHTML', 'buildingCountText', 'buildingTableBodyHTML',
 ];
 // 顶层 let / const 变量用 getter 取实时值
-const GETTERS = ['customEightVols', 'RULES_HTML', 'CITY_OF'];
+const GETTERS = ['customEightVols', 'RULES_HTML', 'CITY_OF', 'buildingFilter'];
 
 function stubElement() {
   return {

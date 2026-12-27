@@ -585,6 +585,20 @@ img{max-width:100%}
 .rule-table td[rowspan]{white-space:nowrap;color:var(--muted);background:rgba(250,246,236,.55);font-weight:600}
 .rule-table tr:nth-child(even) td:not([rowspan]){background:rgba(250,246,236,.35)}
 .rule-detail .rule-table{margin-top:4px}
+/* 全部建筑可用州府表：类别筛选、可用州府数筛选 */
+.bt-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 4px}
+.bt-label{font-size:11px;color:var(--muted);font-family:var(--font-sans)}
+.bt-chips{display:inline-flex;flex-wrap:wrap;gap:4px}
+.bt-chip{height:24px;padding:0 9px;border-radius:999px;border:1px solid rgba(83,64,39,.28);background:rgba(255,253,247,.9);font-size:11px;font-family:var(--font-sans);color:var(--ink2);cursor:pointer}
+.bt-chip:hover{background:#faf4e6}
+.bt-chip.is-on{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff8ec}
+.bt-select{height:24px;border:1px solid rgba(83,64,39,.28);border-radius:6px;background:#fffdf7;font-size:11px;font-family:var(--font-sans);color:var(--ink2);padding:0 4px}
+.bt-select:disabled{opacity:.45}
+.bt-unit{font-size:11px;color:var(--muted);font-family:var(--font-sans)}
+.bt-count{font-size:11px;color:var(--muted);font-family:var(--font-sans);margin-bottom:2px}
+.bt-mark{color:var(--cinnabar);font-size:10px;margin-left:3px}
+.bt-n{text-align:center;color:var(--ink2)}
+.bt-empty{text-align:center;color:var(--muted)}
 
 /* 规则勾选、排序与重排 */
 .rules-modal .rules-list li.rule-item{position:relative;padding:6px 42px 6px 26px;border-radius:6px;border:1px solid transparent}
