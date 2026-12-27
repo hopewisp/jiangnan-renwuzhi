@@ -2740,6 +2740,7 @@ document.addEventListener('input', ev => {
     if (Number.isFinite(n) && n >= 1) state.cityCaps[cid] = n; else delete state.cityCaps[cid];
   }
   updateCapWarn();
+  refreshQuotaPanel();
   refreshRulesStatusLine();
 });
 document.addEventListener('change', ev => {
@@ -2760,6 +2761,7 @@ document.addEventListener('change', ev => {
       if (Number.isFinite(n) && n >= 1) { state.cityCaps[cid] = n; capEl.value = String(n); } else { delete state.cityCaps[cid]; capEl.value = ''; }
     }
     updateCapWarn();
+    refreshQuotaPanel();
     refreshRulesStatusLine();
     return;
   }
