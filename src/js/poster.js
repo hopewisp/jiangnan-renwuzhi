@@ -38,7 +38,7 @@ EDGES.forEach(e => {
 const RULE_META = window.RULE_META || {allowed:{}, statueCities:{}, toushi:[]};
 const CURATED_ORDER = ['unique','building','statue','specialty','relation','history'];
 const CURATED_CHECKED = {unique:true, owned:false, unlocked:false, caps:true, quota:false, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true};
-// quota 排在天赋规则之前：名额默认先被保证，谁来占由后面的规则决定
+// quota 排在天赋规则之前：最少人数默认先被保证，谁来补由后面的规则决定
 const RULE_ORDER_DEFAULT = ['unique','owned','unlocked','quota','building','dev','balance','statue','specialty','relation','history','caps'];
 const RULE_CHECK_IDS = RULE_ORDER_DEFAULT.concat(['rare','toushi']);
 const RULE_CHECKED_DEFAULT = Object.assign({}, CURATED_CHECKED);
@@ -1050,7 +1050,7 @@ let RULES_HTML = `<div class="rules-box">
           <div class="cap-warn" id="capWarn"></div>
         </div>
       </li>
-      <li data-rule="quota"><i>4</i><b>天赋配额</b>：为各州府设定五类天赋各要几个人；填了 N 的格子重排后正好 N 人，留空 = 不限。名额由排在后面的规则决定谁来占；暂住的人物不占名额，另算。
+      <li data-rule="quota"><i>4</i><b>天赋配额</b>：为各州府设定五类天赋至少要几个人；填了 N 的格子重排后至少 N 人，多出来的人不受限制，留空 = 不限。不足的名额由排在后面的规则决定谁来补；暂住的人物不占名额，另算。
         <div class="quota-panel">
           <table class="quota-table"><thead><tr><th>州府</th><th>农务</th><th>建造</th><th>制作</th><th>理财</th><th>探险</th><th>合计</th></tr></thead><tbody></tbody></table>
           <div class="cap-foot"><span class="cap-hint quota-hint"></span><button type="button" class="cap-clear" id="quotaClearBtn">清空配额</button></div>
@@ -1072,10 +1072,11 @@ function compareScoreTuples(a, b) {
   return 0;
 }
 
-// 腾名额 / 补名额：超出或不足的格子里，只在「移动后提升大于 0」的人里挑提升最大的挪，直到该格人数等于名额。
+// 补名额：人数不足的格子里，只在「移动后提升大于 0」的人里挑提升最大的挪进来，直到该格人数达到名额。
 // 「提升」是同一个人在目标府与当前府的得分序列之差，按当前规则顺序做字典序比较。
+// 不看入住上限：补进来的人如果让该府超限，由后面的上限处理挪走与配额无关的人。
 function settleQuota(ctx) {
-  const { cityIds, statAttrs, effQuotas, cellCount, assignment, names, candidatesFor, scoreFor, quotaRoomFor, movable, qCats, compare, zero, applyMove } = ctx;
+  const { cityIds, statAttrs, effQuotas, cellCount, assignment, names, candidatesFor, scoreFor, movable, qCats, compare, zero, applyMove } = ctx;
   const cells = [];
   cityIds.forEach(cid => {
     const row = effQuotas[cid];
@@ -1088,25 +1089,13 @@ function settleQuota(ctx) {
   for (let guard = 0; guard < 400; guard++) {
     let pick = null;
     for (const [cid, cat] of cells) {
-      const n = effQuotas[cid][cat];
-      const cur = cellCount[cid][cat] || 0;
-      if (cur === n) continue;
+      if ((cellCount[cid][cat] || 0) >= effQuotas[cid][cat]) continue;
       for (const name of names) {
         if (!movable(name) || !qCats(name).includes(cat)) continue;
-        if (cur > n) {
-          if (assignment[name] !== cid) continue;
-          for (const dest of candidatesFor(name)) {
-            if (dest === cid || !quotaRoomFor(name, dest)) continue;
-            const g = gainOf(name, dest);
-            if (compare(g, zero) <= 0) continue;
-            if (!pick || compare(g, pick.g) > 0) pick = {name, to: dest, g};
-          }
-        } else {
-          if (assignment[name] === cid || !candidatesFor(name).includes(cid) || !quotaRoomFor(name, cid)) continue;
-          const g = gainOf(name, cid);
-          if (compare(g, zero) <= 0) continue;
-          if (!pick || compare(g, pick.g) > 0) pick = {name, to: cid, g};
-        }
+        if (assignment[name] === cid || !candidatesFor(name).includes(cid)) continue;
+        const g = gainOf(name, cid);
+        if (compare(g, zero) <= 0) continue;
+        if (!pick || compare(g, pick.g) > 0) pick = {name, to: cid, g};
       }
     }
     if (!pick) break;
@@ -1198,8 +1187,8 @@ function computeRuleAssignment() {
     capCounts[from]--;
     capCounts[to]++;
   };
-  // 配额得分：名额未满 +1；已满按违反硬性条件处理（无处可去才溢出）；留空不计分。
-  // 「已满」按扣除本人之后的人数判断，已在名额里的人不会被后来者挤走；兼项的人同时占两类名额。
+  // 配额是最少人数：名额未满时，算进前 N 个的人记 +1；名额已满或留空记 0，多出来的人不扣分、也不被赶走。
+  // 「未满」按扣除本人之后的人数判断，所以已在名额内的人不会被后来者挤走；兼项的人同时算进两类名额。
   const cellFree = (name, cid, cat) => {
     const row = effQuotas[cid];
     const n = row ? row[cat] : null;
@@ -1209,15 +1198,8 @@ function computeRuleAssignment() {
   const quotaScore = (name, cid) => {
     const row = effQuotas[cid];
     if (!row) return 0;
-    let defined = false;
-    for (const cat of qCats(name)) {
-      if (row[cat] == null) continue;
-      defined = true;
-      if (cellFree(name, cid, cat) <= 0) return -1e6;
-    }
-    return defined ? 1 : 0;
+    return qCats(name).some(cat => row[cat] != null && cellFree(name, cid, cat) > 0) ? 1 : 0;
   };
-  const quotaRoomFor = (name, cid) => quotaScore(name, cid) > -1e6;
 
   const adjEdges = {};
   EDGES.forEach(e => {
@@ -1466,7 +1448,7 @@ function computeRuleAssignment() {
     return best;
   };
   if (hasQuota) {
-    settleQuota({ cityIds, statAttrs: STAT_ATTRS, effQuotas, cellCount, assignment, names, candidatesFor, scoreFor, quotaRoomFor, movable, qCats, compare: compareScoreTuples, zero: order.map(() => 0), applyMove });
+    settleQuota({ cityIds, statAttrs: STAT_ATTRS, effQuotas, cellCount, assignment, names, candidatesFor, scoreFor, movable, qCats, compare: compareScoreTuples, zero: order.map(() => 0), applyMove });
   }
   const seen = new Set();
   if (!curatedBaseline || hasQuota) {
@@ -1492,8 +1474,7 @@ function computeRuleAssignment() {
       if (caps[cid] == null) return true;
       return counts[cid] - (assignment[name] === cid ? 1 : 0) < caps[cid];
     };
-    // 挪人时同时满足入住上限与配额名额，不为满足上限把名额挤爆
-    const roomFor = (name, cid) => hasRoomFor(name, cid) && quotaRoomFor(name, cid);
+    const roomFor = hasRoomFor;
     const repairCaps = () => {
       for (let guard = 0; guard < 800; guard++) {
         const over = cityIds.filter(c => caps[c] != null && counts[c] > caps[c]);
@@ -1504,9 +1485,11 @@ function computeRuleAssignment() {
             if (assignment[name] !== oc || !movable(name)) continue;
             const cands = candidatesFor(name).filter(c => c !== oc && roomFor(name, c));
             for (const c of cands) {
+              // 先挪走不影响配额的人：dq 是挪走后这个人配额得分的下降（0 或 1），再按原来的「变好 / 不变 / 变差」比较
+              const dq = quotaScore(name, oc) - quotaScore(name, c);
               const cmp = compareScoreTuples(scoreFor(name, c), scoreFor(name, oc));
-              if (!pick || cmp > pick.cmp || (cmp === pick.cmp && c === BASE_CITY_OF[name])) {
-                pick = {name, to: c, cmp};
+              if (!pick || dq < pick.dq || (dq === pick.dq && (cmp > pick.cmp || (cmp === pick.cmp && c === BASE_CITY_OF[name])))) {
+                pick = {name, to: c, cmp, dq};
               }
             }
           }
@@ -1831,7 +1814,7 @@ function applyRuleset() {
     if (overflow.over) {
       const warnEl = $('#capWarn');
       if (warnEl) {
-        warnEl.textContent = `上限无法全部满足：${overflow.detail.join('、')} 超出上限（受建筑限定、天赋配额或暂住影响），请调整各府上限后再点「按当前规则重排」。`;
+        warnEl.textContent = `上限无法全部满足：${overflow.detail.join('、')} 超出上限（受建筑限定或暂住影响），请调整各府上限后再点「按当前规则重排」。`;
         if (warnEl.scrollIntoView) warnEl.scrollIntoView({block: 'nearest', behavior: 'smooth'});
       }
       toast(`仍有 ${overflow.over} 人超出上限，请调整各府上限`);
@@ -1895,7 +1878,7 @@ function capOverflowInfo(vols, caps) {
   });
   return out;
 }
-// 天赋配额的实际结果：各格实际人数与名额的差异。兼项的人按类别各计一次，与「天赋统计」一致；暂住的人不占名额，不计入
+// 天赋配额的实际结果：各格实际人数与最少名额的差异。兼项的人按类别各计一次，与「天赋统计」一致；暂住的人不占名额，不计入
 function quotaIssues(quotas, vols) {
   const actual = {};
   (vols || []).forEach(v => {
@@ -1907,7 +1890,7 @@ function quotaIssues(quotas, vols) {
       });
     });
   });
-  const under = [], over = [];
+  const under = [];
   EIGHT_CITY_IDS.forEach(cid => {
     const row = quotas[cid];
     if (!row) return;
@@ -1916,19 +1899,15 @@ function quotaIssues(quotas, vols) {
       if (n == null) return;
       const got = (actual[cid] && actual[cid][cat]) || 0;
       if (got < n) under.push({cid, label, n, actual: got});
-      else if (got > n) over.push({cid, label, n, actual: got});
     });
   });
-  return {under, over};
+  return {under};
 }
 function quotaIssueText(quotas, vols) {
-  const qi = quotaIssues(quotas, vols);
-  const parts = [];
-  if (qi.under.length) parts.push('未凑满：' + qi.under.map(x => `${RULE_CITY_SHORT[x.cid]} ${x.label} ${x.actual}/${x.n}`).join('、'));
-  if (qi.over.length) parts.push('超出：' + qi.over.map(x => `${RULE_CITY_SHORT[x.cid]} ${x.label} ${x.actual}/${x.n}`).join('、'));
-  return parts.join('；');
+  const under = quotaIssues(quotas, vols).under;
+  return under.length ? '未凑满：' + under.map(x => `${RULE_CITY_SHORT[x.cid]} ${x.label} ${x.actual}/${x.n}`).join('、') : '';
 }
-// 填写时就能看出的矛盾：某府配额合计（加上占着入住上限的暂住）超过入住上限；某一类所有府都填了、名额却不够
+// 填写时就能看出的矛盾：某府配额合计（加上占着入住上限的暂住）超过入住上限
 function quotaDraftWarnText() {
   if (!quotaEnabled(state.ruleChecked)) return '';
   const eff = cleanQuotas(state.quotas);
@@ -1947,12 +1926,6 @@ function quotaDraftWarnText() {
         ? `${RULE_CITY_SHORT[cid]}配额合计 ${sum} 人、暂住 ${stays} 人，共 ${sum + stays} 人，超过入住上限 ${cap} 人。`
         : `${RULE_CITY_SHORT[cid]}配额合计 ${sum} 人，超过入住上限 ${cap} 人。`);
     }
-  });
-  STAT_ATTRS.forEach(([cat, label]) => {
-    if (!EIGHT_CITY_IDS.every(cid => eff[cid] && eff[cid][cat] != null)) return;
-    const slots = EIGHT_CITY_IDS.reduce((s, cid) => s + eff[cid][cat], 0);
-    const people = Object.keys(NODES).filter(n => (!ownedOnly || state.owned.has(n)) && (NODES[n].cats || []).includes(cat)).length;
-    if (slots < people) lines.push(`「${label}」共 ${people} 人，各府配额合计只有 ${slots} 个名额，至少 ${people - slots} 人无处可去；把某一府的该类留空表示不限。`);
   });
   return lines.join(' ');
 }
@@ -1975,11 +1948,8 @@ function computeRulesStatusText() {
   const effQuotas = effectiveQuotas(state.appliedQuotas, state.appliedChecked);
   let text = (appliedBase ? '当前：默认精调分配' : `当前：已重排（生效优先级：${appliedActive.map(id => RULE_NAMES[id]).join(' → ') || '仅唯一归属'}）`) + (Object.keys(effCaps).length ? ' · 各府入住上限已生效' : '');
   if (Object.keys(effQuotas).length) {
-    const qi = quotaIssues(effQuotas, customEightVols);
-    const parts = [];
-    if (qi.under.length) parts.push(`${qi.under.length} 处未凑满`);
-    if (qi.over.length) parts.push(`${qi.over.length} 处超出`);
-    text += parts.length ? ` · 天赋配额：${parts.join('、')}` : ' · 天赋配额已满足';
+    const under = quotaIssues(effQuotas, customEightVols).under.length;
+    text += under ? ` · 天赋配额：${under} 处未凑满` : ' · 天赋配额已满足';
   }
   const overflow = capOverflowInfo(customEightVols, effCaps);
   return overflow.over ? `${text} · 上限不足：${overflow.over} 人超出上限（${overflow.detail.join('、')}）` : text;
