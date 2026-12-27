@@ -198,7 +198,7 @@ test('配额是最少：填 8 至少 8 个，多出来的人不被赶走', () =>
   app.state.quotas = { yingtian: { 制作: 8 } };
   const c = catCounts(app, app.computeRuleAssignment(), '制作');
   assert.ok(c.yingtian >= 8, `应天制作 ${c.yingtian} 人，应不少于 8`);
-  assert.equal(Object.values(c).reduce((s, n) => s + n, 0), 66);
+  assert.equal(Object.values(c).reduce((s, n) => s + n, 0), 61);
 });
 
 test('名额已满后不再限制人数，只能留在本府的人也算数', () => {
@@ -211,20 +211,14 @@ test('名额已满后不再限制人数，只能留在本府的人也算数', ()
   assert.ok(catCounts(app, a, '制作').yingtian >= 1);
 });
 
-test('按五围最高项归类：每人正好一类，不再有通用 / 特殊', () => {
+test('兼项的人同时算进两类名额', () => {
   const app = loadApp().app;
-  const nodes = Object.values(app.NODES);
-  assert.equal(nodes.length, 258);
-  nodes.forEach(n => {
-    assert.equal((n.cats || []).length, 1, `${n.name} 应正好一类`);
-    assert.equal(n.tgroup || '', '', `${n.name} 不应再有通用 / 特殊`);
-  });
-  const cnt = {};
-  nodes.forEach(n => { cnt[n.cats[0]] = (cnt[n.cats[0]] || 0) + 1; });
-  assert.deepEqual(plain(cnt), { 建造: 39, 农务: 51, 制作: 66, 理财: 52, 探险: 50 });
-  assert.deepEqual(plain(app.NODES['麦小满'].cats), ['探险']);
-  assert.deepEqual(plain(app.NODES['利玛窦'].cats), ['理财']);
-  assert.deepEqual(plain(app.NODES['钟馗'].cats), ['制作']);   // 农务、制作并列最高，天赋点名制作 → 取制作
+  app.state.ruleChecked.quota = true;
+  // 默认布局下苏州制作 11、探险 10，两个数里都有钟馗（制作 + 探险）：两格都已满足，谁都不用动
+  app.state.quotas = { suzhou: { 制作: 11, 探险: 10 } };
+  const base = baseAssignment(app);
+  assert.equal(base['钟馗'], 'suzhou');
+  assert.deepEqual(plain(app.computeRuleAssignment()), plain(base));
 });
 
 test('入住上限优先：挪人时先挪配额外的人，配额尽量保住', () => {
@@ -282,13 +276,13 @@ test('settleQuota：补名额挑提升最大的人先补', () => {
 test('默认精调 + 配额：只补不足的格子，补够就停，其他人不动', () => {
   const app = loadApp().app;
   app.state.ruleChecked.quota = true;
-  app.state.quotas = { huizhou: { 建造: 3 } };   // 默认布局下徽州只有 1 个建造类
+  app.state.quotas = { huizhou: { 建造: 2 } };   // 默认布局下徽州没有建造类
   const base = baseAssignment(app);
   const a = app.computeRuleAssignment();
   const moved = Object.keys(base).filter(n => a[n] !== base[n]);
   assert.equal(moved.length, 2);
   moved.forEach(n => { assert.ok(app.NODES[n].cats.includes('建造'), `${n} 不是建造类`); assert.equal(a[n], 'huizhou'); });
-  assert.equal(catCounts(app, a, '建造').huizhou, 3);
+  assert.equal(catCounts(app, a, '建造').huizhou, 2);
 });
 
 test('配额排在关系之后：挪过来会拆散关系的人不补进来', () => {
