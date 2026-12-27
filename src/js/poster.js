@@ -37,12 +37,13 @@ EDGES.forEach(e => {
 });
 const RULE_META = window.RULE_META || {allowed:{}, statueCities:{}, toushi:[]};
 const CURATED_ORDER = ['unique','building','statue','specialty','relation','history'];
-const CURATED_CHECKED = {unique:true, owned:false, unlocked:false, caps:true, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true};
-const RULE_ORDER_DEFAULT = ['unique','owned','unlocked','building','dev','balance','statue','specialty','relation','history','caps'];
+const CURATED_CHECKED = {unique:true, owned:false, unlocked:false, caps:true, quota:false, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true};
+// quota 排在天赋规则之前：名额默认先被保证，谁来占由后面的规则决定
+const RULE_ORDER_DEFAULT = ['unique','owned','unlocked','quota','building','dev','balance','statue','specialty','relation','history','caps'];
 const RULE_CHECK_IDS = RULE_ORDER_DEFAULT.concat(['rare','toushi']);
 const RULE_CHECKED_DEFAULT = Object.assign({}, CURATED_CHECKED);
-const EARLY_ORDER = ['unique','owned','unlocked','building','dev','balance','statue','relation','specialty','history','caps'];
-const EARLY_CHECKED = {unique:true, owned:true, unlocked:true, caps:true, building:true, rare:true, toushi:true, dev:true, balance:false, statue:true, relation:true, specialty:false, history:true};
+const EARLY_ORDER = ['unique','owned','unlocked','quota','building','dev','balance','statue','relation','specialty','history','caps'];
+const EARLY_CHECKED = {unique:true, owned:true, unlocked:true, caps:true, quota:false, building:true, rare:true, toushi:true, dev:true, balance:false, statue:true, relation:true, specialty:false, history:true};
 const DEFAULT_UNLOCKED = ['yingtian','suzhou'];
 function legacyRuleChecked(id, src, oldVer) {
   if (src && typeof src[id] === 'boolean') return src[id];
@@ -55,11 +56,18 @@ function legacyRuleChecked(id, src, oldVer) {
   return oldVer ? false : !!RULE_CHECKED_DEFAULT[id];
 }
 function normalizeRuleOrder(arr) {
-  const a = Array.isArray(arr) ? arr.filter(id => RULE_ORDER_DEFAULT.includes(id)) : [];
-  RULE_ORDER_DEFAULT.forEach(id => { if (!a.includes(id)) a.push(id); });
+  // 只认已知规则，重复的只留第一个（重复项会让同一个条目被渲染两次）
+  const a = [];
+  (Array.isArray(arr) ? arr : []).forEach(id => { if (RULE_ORDER_DEFAULT.includes(id) && !a.includes(id)) a.push(id); });
+  // 缺失的规则插到默认位置，而不是一律追加到末尾：老数据的顺序才不会无故变成「已改动」
+  RULE_ORDER_DEFAULT.forEach((id, i) => { if (!a.includes(id)) a.splice(Math.min(i, a.length), 0, id); });
   return a;
 }
-const RULE_NAMES = {unique:'唯一归属', owned:'仅按已拥有分配', unlocked:'已解锁州府优先', building:'天赋建筑与特殊去重', rare:'稀有建筑优先', toushi:'投食槽类特殊去重', dev:'开荒发展优先', balance:'州府均衡与人才补缺', statue:'雕像与地标优先', specialty:'州府特色优先', relation:'人物关系尽量同府', history:'历史与故事补齐', caps:'各府入住上限'};
+const RULE_NAMES = {unique:'唯一归属', owned:'仅按已拥有分配', unlocked:'已解锁州府优先', building:'天赋建筑与特殊去重', rare:'稀有建筑优先', toushi:'投食槽类特殊去重', dev:'开荒发展优先', balance:'州府均衡与人才补缺', statue:'雕像与地标优先', specialty:'州府特色优先', relation:'人物关系尽量同府', history:'历史与故事补齐', caps:'各府入住上限', quota:'天赋配额'};
+// 天赋类别：配额表与各府「天赋统计」共用同一套归类
+const STAT_ATTRS = [['农务','农务'],['建造','建造'],['制作','制作'],['理财','理财'],['探险','探险']];
+const STAT_EXTRA = [['通用','通用'],['特殊','特殊']];
+const QUOTA_CATS = new Set(STAT_ATTRS.map(([cat]) => cat));
 function isRuleEnabled(checked, id) {
   if (!checked) return false;
   if (id === 'building') return !!(checked.building || checked.rare || checked.toushi);
@@ -68,6 +76,7 @@ function isRuleEnabled(checked, id) {
 const RULESET_KEY = 'jnbj_ruleset_v1';
 const BASE_EIGHT_VOLS = (MODE_BY_ID.eight && MODE_BY_ID.eight.volumes) || [];
 const EIGHT_CITY_IDS = BASE_EIGHT_VOLS.map(c => c.id);
+const RULE_CITY_SHORT = Object.fromEntries(BASE_EIGHT_VOLS.map(c => [c.id, c.meta.short]));
 const BASE_CITY_OF = {};
 BASE_EIGHT_VOLS.forEach(c => c.figures.forEach(f => { BASE_CITY_OF[f.name] = c.id; }));
 let customEightVols = null;
@@ -102,10 +111,12 @@ const state = {
   ruleChecked: Object.assign({}, RULE_CHECKED_DEFAULT),
   unlockedCities: DEFAULT_UNLOCKED.slice(),
   cityCaps: {},
+  quotas: {},
   appliedOrder: null,
   appliedChecked: null,
   appliedUnlocked: null,
   appliedCaps: null,
+  appliedQuotas: null,
   rulesApplied: false,
 };
 try {
@@ -147,8 +158,10 @@ try {
       return out;
     };
     if (r.caps) state.cityCaps = cleanCaps(r.caps);
+    if (r.quotas) state.quotas = cleanQuotas(r.quotas);
     state.rulesApplied = !!r.applied;
     if (r.appliedCaps) state.appliedCaps = cleanCaps(r.appliedCaps);
+    if (r.appliedQuotas) state.appliedQuotas = cleanQuotas(r.appliedQuotas);
     if (Array.isArray(r.appliedOrder)) state.appliedOrder = normalizeRuleOrder(r.appliedOrder);
     if (r.appliedChecked && typeof r.appliedChecked === 'object') {
       state.appliedChecked = {unique: true};
@@ -164,6 +177,7 @@ try {
     }
     if (state.rulesApplied && !state.appliedUnlocked) state.appliedUnlocked = state.unlockedCities.slice();
     if (state.rulesApplied && !state.appliedCaps) state.appliedCaps = Object.assign({}, state.cityCaps);
+    if (state.rulesApplied && !state.appliedQuotas) state.appliedQuotas = Object.assign({}, state.quotas);
   }
 } catch (e) {}
 try { state.showLabels = localStorage.getItem('jnbj_labels_v1') !== '0'; } catch (e) {}
@@ -175,9 +189,9 @@ function saveRuleset() {
     localStorage.setItem(RULESET_KEY, JSON.stringify({
       version: 3,
       order: state.ruleOrder, checked: state.ruleChecked, applied: state.rulesApplied,
-      unlocked: state.unlockedCities, caps: state.cityCaps,
+      unlocked: state.unlockedCities, caps: state.cityCaps, quotas: state.quotas,
       appliedOrder: state.appliedOrder, appliedChecked: state.appliedChecked,
-      appliedUnlocked: state.appliedUnlocked, appliedCaps: state.appliedCaps
+      appliedUnlocked: state.appliedUnlocked, appliedCaps: state.appliedCaps, appliedQuotas: state.appliedQuotas
     }));
   } catch (e) {}
 }
@@ -199,12 +213,41 @@ function effectiveCaps(values, checked) {
   });
   return out;
 }
+// 配额表只保留合法格：已知州府、五类之一、≥ 1 的整数；整行都无效时丢弃该行
+function cleanQuotas(obj) {
+  const out = {};
+  if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+    EIGHT_CITY_IDS.forEach(cid => {
+      const row = obj[cid];
+      if (!row || typeof row !== 'object' || Array.isArray(row)) return;
+      const clean = {};
+      STAT_ATTRS.forEach(([cat]) => {
+        const n = Number(row[cat]);
+        if (Number.isFinite(n) && n >= 1) clean[cat] = Math.floor(n);
+      });
+      if (Object.keys(clean).length) out[cid] = clean;
+    });
+  }
+  return out;
+}
+function quotasKey(obj) {
+  const o = obj || {};
+  return EIGHT_CITY_IDS.map(cid => STAT_ATTRS.map(([cat]) => (o[cid] && o[cid][cat] != null ? cat + o[cid][cat] : '')).join(',')).join('|');
+}
+// 天赋配额规则勾选后，填写的名额才参与分配；取消勾选时数值保留但不生效
+function quotaEnabled(checked) {
+  return !!(checked && checked.quota);
+}
+function effectiveQuotas(values, checked) {
+  return quotaEnabled(checked) ? cleanQuotas(values) : {};
+}
 function rulesDraftDirty() {
   if (!state.rulesApplied) {
     if (state.ruleOrder.join(',') !== RULE_ORDER_DEFAULT.join(',')) return true;
     if (RULE_CHECK_IDS.some(id => (!!state.ruleChecked[id]) !== (!!RULE_CHECKED_DEFAULT[id]))) return true;
     if (state.ruleChecked.unlocked && state.unlockedCities.slice().sort().join(',') !== DEFAULT_UNLOCKED.slice().sort().join(',')) return true;
     if (capsKey(state.cityCaps) !== '') return true;
+    if (quotasKey(state.quotas) !== quotasKey({})) return true;
     return false;
   }
   if (!state.appliedOrder || !state.appliedChecked) return false;
@@ -213,16 +256,18 @@ function rulesDraftDirty() {
   if ((state.ruleChecked.unlocked || state.appliedChecked.unlocked) &&
       (state.unlockedCities.slice().sort().join(',') !== (state.appliedUnlocked || []).slice().sort().join(','))) return true;
   if (capsKey(state.cityCaps) !== capsKey(state.appliedCaps)) return true;
+  if (quotasKey(state.quotas) !== quotasKey(state.appliedQuotas)) return true;
   return false;
 }
 function isDefaultRuleset(order, checked) {
   return order.join(',') === RULE_ORDER_DEFAULT.join(',') &&
     RULE_CHECK_IDS.every(id => !!checked[id] === !!RULE_CHECKED_DEFAULT[id]);
 }
-// 入住上限是叠加在各规则之上的硬性条件，不参与「默认精调分配」的判定
-const PRIORITY_RULE_IDS = RULE_CHECK_IDS.filter(id => id !== 'caps');
+// 入住上限与天赋配额是叠加在各规则之上的条件：不参与「默认精调分配」的判定，也不列进「生效优先级」
+const OVERLAY_RULE_IDS = ['caps', 'quota'];
+const PRIORITY_RULE_IDS = RULE_CHECK_IDS.filter(id => !OVERLAY_RULE_IDS.includes(id));
 function isCuratedRuleset(order, checked) {
-  const active = order.filter(id => id === 'unique' || (id !== 'caps' && isRuleEnabled(checked, id)));
+  const active = order.filter(id => id === 'unique' || (!OVERLAY_RULE_IDS.includes(id) && isRuleEnabled(checked, id)));
   return active.join(',') === CURATED_ORDER.join(',') &&
     PRIORITY_RULE_IDS.every(id => !!checked[id] === !!CURATED_CHECKED[id]);
 }
@@ -260,17 +305,20 @@ function ownedOnlyDisplay() {
 }
 function rebuildAppliedVolumes() {
   if (!(state.rulesApplied && state.appliedOrder && state.appliedChecked)) { customEightVols = null; return false; }
-  if (isCuratedRuleset(state.appliedOrder, state.appliedChecked) && !Object.keys(effectiveCaps(state.appliedCaps, state.appliedChecked)).length) {
+  const overlayOff = !Object.keys(effectiveCaps(state.appliedCaps, state.appliedChecked)).length &&
+    !Object.keys(effectiveQuotas(state.appliedQuotas, state.appliedChecked)).length;
+  if (isCuratedRuleset(state.appliedOrder, state.appliedChecked) && overlayOff) {
     customEightVols = null;
     return false;
   }
-  const draftOrder = state.ruleOrder, draftChecked = state.ruleChecked, draftUnlocked = state.unlockedCities, draftCaps = state.cityCaps;
+  const draftOrder = state.ruleOrder, draftChecked = state.ruleChecked, draftUnlocked = state.unlockedCities, draftCaps = state.cityCaps, draftQuotas = state.quotas;
   state.ruleOrder = state.appliedOrder.slice();
   state.ruleChecked = Object.assign({}, state.appliedChecked, {unique: true});
   state.unlockedCities = (state.appliedUnlocked || DEFAULT_UNLOCKED).slice();
   state.cityCaps = Object.assign({}, state.appliedCaps || {});
+  state.quotas = Object.assign({}, state.appliedQuotas || {});
   customEightVols = buildCustomEightVolumes(computeRuleAssignment());
-  state.ruleOrder = draftOrder; state.ruleChecked = draftChecked; state.unlockedCities = draftUnlocked; state.cityCaps = draftCaps;
+  state.ruleOrder = draftOrder; state.ruleChecked = draftChecked; state.unlockedCities = draftUnlocked; state.cityCaps = draftCaps; state.quotas = draftQuotas;
   return true;
 }
 function cityStayInfo(city) {
@@ -482,8 +530,6 @@ function figureHTML(f, lived) {
   </div>`;
 }
 
-const STAT_ATTRS = [['农务','农务'],['建造','建造'],['制作','制作'],['理财','理财'],['探险','探险']];
-const STAT_EXTRA = [['通用','通用'],['特殊','特殊']];
 function statRow(key, label, hit) {
   const body = hit.length
     ? hit.map(n => `<button class="stat-name" type="button" data-stat-name="${esc(n)}" title="${esc(n)} · 天赋「${esc(NODES[n].talent || '')}」：${esc(NODES[n].talentDesc || '')}">${esc(n)}</button>`).join('<span class="stat-sep">、</span>')
@@ -702,11 +748,13 @@ function resetRulesDraft() {
     state.ruleChecked = Object.assign({unique: true}, state.appliedChecked);
     state.unlockedCities = (state.appliedUnlocked || DEFAULT_UNLOCKED).slice();
     state.cityCaps = Object.assign({}, state.appliedCaps || {});
+    state.quotas = Object.assign({}, state.appliedQuotas || {});
   } else {
     state.ruleOrder = RULE_ORDER_DEFAULT.slice();
     state.ruleChecked = Object.assign({}, RULE_CHECKED_DEFAULT);
     state.unlockedCities = DEFAULT_UNLOCKED.slice();
     state.cityCaps = {};
+    state.quotas = {};
   }
   saveRuleset();
 }
@@ -768,11 +816,13 @@ function dataExportPayload() {
         checked: Object.assign({}, state.ruleChecked),
         unlocked: state.unlockedCities.slice(),
         caps: Object.assign({}, state.cityCaps),
+        quotas: cleanQuotas(state.quotas),
         applied: !!state.rulesApplied,
         appliedOrder: state.appliedOrder ? state.appliedOrder.slice() : (state.rulesApplied ? state.ruleOrder.slice() : null),
         appliedChecked: state.appliedChecked ? Object.assign({}, state.appliedChecked) : (state.rulesApplied ? Object.assign({}, state.ruleChecked) : null),
         appliedUnlocked: state.appliedUnlocked ? state.appliedUnlocked.slice() : (state.rulesApplied ? state.unlockedCities.slice() : null),
-        appliedCaps: state.appliedCaps ? Object.assign({}, state.appliedCaps) : (state.rulesApplied ? Object.assign({}, state.cityCaps) : null)
+        appliedCaps: state.appliedCaps ? Object.assign({}, state.appliedCaps) : (state.rulesApplied ? Object.assign({}, state.cityCaps) : null),
+        appliedQuotas: state.appliedQuotas ? cleanQuotas(state.appliedQuotas) : (state.rulesApplied ? cleanQuotas(state.quotas) : null)
       },
       showLabels: !!state.showLabels,
       view: { mode: state.mode, cityId: state.cityId }
@@ -822,6 +872,10 @@ function normalizeImportedRuleset(r) {
   let appliedCaps = null;
   if (r.appliedCaps) appliedCaps = cleanCaps(r.appliedCaps);
   else if (r.applied) appliedCaps = Object.assign({}, caps);
+  const quotas = cleanQuotas(r.quotas);
+  let appliedQuotas = null;
+  if (r.appliedQuotas) appliedQuotas = cleanQuotas(r.appliedQuotas);
+  else if (r.applied) appliedQuotas = Object.assign({}, quotas);
   let appliedOrder = null, appliedChecked = null;
   if (r.appliedOrder || r.appliedChecked) {
     const ao = normalizeRuleOrder(Array.isArray(r.appliedOrder) ? r.appliedOrder : order.slice());
@@ -835,7 +889,7 @@ function normalizeImportedRuleset(r) {
     appliedOrder = order.slice();
     appliedChecked = Object.assign({}, checked);
   }
-  return {order, checked, unlocked, appliedUnlocked, caps, appliedCaps, applied: !!r.applied, appliedOrder, appliedChecked};
+  return {order, checked, unlocked, appliedUnlocked, caps, appliedCaps, quotas, appliedQuotas, applied: !!r.applied, appliedOrder, appliedChecked};
 }
 function parseImportedData(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('文件内容不是有效的 JSON 对象');
@@ -888,6 +942,8 @@ function applyImportedData(imp) {
     state.appliedChecked = imp.rules.appliedChecked || null;
     state.appliedUnlocked = imp.rules.appliedUnlocked || (imp.rules.applied ? state.unlockedCities.slice() : null);
     state.appliedCaps = imp.rules.appliedCaps || (imp.rules.applied ? Object.assign({}, state.cityCaps) : null);
+    state.quotas = imp.rules.quotas || {};
+    state.appliedQuotas = imp.rules.appliedQuotas || (imp.rules.applied ? Object.assign({}, state.quotas) : null);
   }
   if (imp.showLabels !== undefined) state.showLabels = imp.showLabels;
   saveLived(); saveOwned(); saveStays(); saveRuleset(); saveShowLabels();
@@ -1615,9 +1671,10 @@ function applyRuleset() {
   const nextChecked = Object.assign({}, state.ruleChecked, {unique: true});
   const nextUnlocked = state.unlockedCities.slice();
   const nextCaps = Object.assign({}, state.cityCaps);
+  const nextQuotas = Object.assign({}, state.quotas);
   const effCaps = effectiveCaps(nextCaps, nextChecked);
-  const hasCaps = Object.keys(effCaps).length > 0;
-  const nextCustom = (isCuratedRuleset(nextOrder, nextChecked) && !hasCaps) ? null : buildCustomEightVolumes(computeRuleAssignment());
+  const hasOverlay = Object.keys(effCaps).length > 0 || Object.keys(effectiveQuotas(nextQuotas, nextChecked)).length > 0;
+  const nextCustom = (isCuratedRuleset(nextOrder, nextChecked) && !hasOverlay) ? null : buildCustomEightVolumes(computeRuleAssignment());
   if (nextCustom) {
     const overflow = capOverflowInfo(nextCustom, effCaps);
     if (overflow.over) {
@@ -1634,6 +1691,7 @@ function applyRuleset() {
   state.appliedChecked = nextChecked;
   state.appliedUnlocked = nextUnlocked;
   state.appliedCaps = nextCaps;
+  state.appliedQuotas = nextQuotas;
   state.rulesApplied = true;
   saveRuleset();
   customEightVols = nextCustom;
@@ -1651,11 +1709,13 @@ function resetRuleset() {
   state.ruleChecked = Object.assign({}, RULE_CHECKED_DEFAULT);
   state.unlockedCities = DEFAULT_UNLOCKED.slice();
   state.cityCaps = {};
+  state.quotas = {};
   state.rulesApplied = false;
   state.appliedOrder = null;
   state.appliedChecked = null;
   state.appliedUnlocked = null;
   state.appliedCaps = null;
+  state.appliedQuotas = null;
   customEightVols = null;
   saveRuleset();
   closeRules();
@@ -1686,7 +1746,7 @@ function capOverflowInfo(vols, caps) {
 }
 function computeRulesStatusText() {
   const appliedBase = state.rulesApplied && state.appliedOrder ? isCuratedRuleset(state.appliedOrder, state.appliedChecked) : false;
-  const appliedActive = state.appliedOrder ? state.appliedOrder.filter(id => id !== 'unique' && id !== 'caps' && isRuleEnabled(state.appliedChecked, id)) : [];
+  const appliedActive = state.appliedOrder ? state.appliedOrder.filter(id => id !== 'unique' && !OVERLAY_RULE_IDS.includes(id) && isRuleEnabled(state.appliedChecked, id)) : [];
   const dirty = rulesDraftDirty();
   if (dirty) return '规则已改动，尚未应用（点击「按当前规则重排」后生效）';
   if (state.rulesApplied) {
