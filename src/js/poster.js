@@ -565,15 +565,19 @@ function renderOnlyPanel() {
   if (!state.onlyPanelSeen) { state.onlyPanelSeen = true; state.onlyPanelOpen = true; }
   const open = !!state.onlyPanelOpen;
   const body = data.groups.length
-    ? data.groups.map(g => `<div class="only-group" style="--cc:${esc(g.color)}">
+    ? data.groups.map(g => {
+        const cols = Math.max(1, Math.ceil(Math.sqrt(g.total)));
+        return `<div class="only-group" style="--cc:${esc(g.color)}">
         <div class="only-group-head">${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
-        <div class="only-people" style="--only-cols:${Math.max(1, Math.ceil(Math.sqrt(g.total)))}">${g.people.map(p => {
+        <div class="only-people" style="--only-cols:${cols}">${g.people.map((p, idx) => {
           const nd = NODES[p.name] || {};
           const isLived = state.lived.has(p.name);
           const isOwned = state.owned.has(p.name);
           const isStay = state.stays[p.name] === data.city.id;
+          const col = idx % cols;
+          const colCls = `${col === 0 ? ' is-col-first' : ''}${col === cols - 1 || idx === g.total - 1 ? ' is-col-last' : ''}`;
           const title = `${p.name} · ${g.label}${nd.epithet ? ' · ' + nd.epithet : ''}${p.on ? ' · 符合当前只看筛选' : ''} · 点击查看人物详情`;
-          return `<div class="only-person${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}${p.on ? '' : ' is-off'}" data-only-person="${esc(p.name)}">
+          return `<div class="only-person${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}${p.on ? '' : ' is-off'}${colCls}" data-only-person="${esc(p.name)}">
             <button class="only-person-open" type="button" data-only-name="${esc(p.name)}" title="${esc(title)}"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(p.name)}" draggable="false"></span><span class="only-name">${esc(p.name)}</span></button>
             <span class="only-acts">
               <button class="only-act only-act-lived" type="button" data-lived="${esc(p.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓ 取消入住' : '＋ 入住'}</button>
@@ -581,7 +585,8 @@ function renderOnlyPanel() {
             </span>
           </div>`;
         }).join('')}</div>
-      </div>`).join('')
+      </div>`;
+      }).join('')
     : '<p class="only-empty">本府暂无可展示的人物</p>';
   el.hidden = false;
   el.innerHTML = `<div class="only-panel-head">
