@@ -1293,7 +1293,12 @@ function computeRuleAssignment() {
     yangzhou: {制作: 0.9, 理财: 0.9},
     shaoxing: {制作: 0.85, 理财: 0.8},
     ningbo: {理财: 0.85, 制作: 0.8},
-    jimingshan: {}
+    jimingshan: {},
+    jiangning: {},
+    baixue: {},
+    zongying: {},
+    longgong: {},
+    yezi: {}
   };
   const HISTORY_CUES = {
     yingtian: ['应天','金陵','南京','江宁','白下','建康','石头城'],
@@ -1304,7 +1309,12 @@ function computeRuleAssignment() {
     yangzhou: ['扬州','广陵','江都','仪真','瓜洲','瘦西湖','淮扬'],
     shaoxing: ['绍兴','会稽','山阴','越州','余姚','诸暨','上虞','新昌','兰亭','鉴湖'],
     ningbo: ['宁波','鄞县','四明','明州','奉化','慈溪','定海','镇海','象山','天一阁'],
-    jimingshan: ['鸡鸣山','观星台','步天观星','星宿关卡']
+    jimingshan: ['鸡鸣山','观星台','步天观星','星宿关卡'],
+    jiangning: ['江宁县','江宁府','江宁'],
+    baixue: ['白雪镇','汤泉山庄','冰钓','冰雪竞速'],
+    zongying: ['棕影岛'],
+    longgong: ['龙宫','龙族','东海','潮汐','镇海神珍'],
+    yezi: ['椰子岛']
   };
   const ownHistoryCache = {};
   const ownHistoryScores = name => {
@@ -1358,9 +1368,10 @@ function computeRuleAssignment() {
     // 轻微拥挤惩罚：让应天/苏州两座开局城分摊，而不是所有人都压到应天
     return w * (DEV_CITY[cid] || 0) - (balCityCount[cid] || 0) * 0.0006;
   };
-  // 州府均衡与人才补缺：补足各府缺失天赋，同时疏散人数与独行扎堆的州府（鸡鸣山为观星专图不参与均衡）
+  // 州府均衡与人才补缺：补足各府缺失天赋，同时疏散人数与独行扎堆的州府（鸡鸣山为观星专图、新增的县/镇/岛/宫不参与均衡）
   const BALANCE_CAT_W = {农务: 1.0, 建造: 0.85, 制作: 0.8, 理财: 0.75, 探险: 0.7};
-  const BALANCE_CITY_IDS = cityIds.filter(c => c !== 'jimingshan');
+  const BALANCE_SKIP = new Set(['jimingshan', 'jiangning', 'baixue', 'zongying', 'longgong', 'yezi']);
+  const BALANCE_CITY_IDS = cityIds.filter(c => !BALANCE_SKIP.has(c));
   const balanceNames = ownedOnlyOn ? Object.keys(NODES).filter(n => state.owned.has(n)) : Object.keys(NODES);
   const balanceNameSet = new Set(balanceNames);
   const balCityCount = {};
@@ -1420,8 +1431,8 @@ function computeRuleAssignment() {
     if (!balanceNameSet.has(name)) return 0;
     // 关系优先级高于均衡时：已有（已拥有）关系的人物完全交给关系/历史规则，不用均衡去拆散
     if (relationBeforeBalance && balHasAnyRelation(name)) return 0;
-    if (cid === 'jimingshan') return BASE_CITY_OF[name] === 'jimingshan' ? 1 : 0;
-    if (BASE_CITY_OF[name] === 'jimingshan') return 0;
+    if (BALANCE_SKIP.has(cid)) return BASE_CITY_OF[name] === cid ? 1 : 0;
+    if (BALANCE_SKIP.has(BASE_CITY_OF[name])) return 0;
     const myCats = balCatsOf(name);
     let coverage = 0;
     myCats.forEach(cat => {
@@ -1939,7 +1950,7 @@ function resetRuleset() {
 }
 
 function capOverflowInfo(vols, caps) {
-  const shortNames = {yingtian:'应天',suzhou:'苏州',hangzhou:'杭州',songjiang:'松江',huizhou:'徽州',yangzhou:'扬州',shaoxing:'绍兴',ningbo:'宁波',jimingshan:'鸡鸣山'};
+  const shortNames = RULE_CITY_SHORT;
   const out = {over: 0, detail: []};
   if (!vols || !caps) return out;
   EIGHT_CITY_IDS.forEach(cid => {

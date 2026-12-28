@@ -214,8 +214,8 @@ test('名额已满后不再限制人数，只能留在本府的人也算数', ()
 test('兼项的人同时算进两类名额', () => {
   const app = loadApp().app;
   app.state.ruleChecked.quota = true;
-  // 默认布局下苏州制作 12、探险 10，两个数里都有钟馗（制作 + 探险）：两格都已满足，谁都不用动
-  app.state.quotas = { suzhou: { 制作: 12, 探险: 10 } };
+  // 默认布局下苏州制作 11、探险 10，两个数里都有钟馗（制作 + 探险）：两格都已满足，谁都不用动
+  app.state.quotas = { suzhou: { 制作: 11, 探险: 10 } };
   const base = baseAssignment(app);
   assert.equal(base['钟馗'], 'suzhou');
   assert.deepEqual(plain(app.computeRuleAssignment()), plain(base));
@@ -356,11 +356,11 @@ test('配额全部满足时状态行显示「天赋配额已满足」，面板�
   assert.equal(app.quotaPanelWarnText(), '');
 });
 
-test('配额表生成 9 府 × 5 类输入框并带合计', () => {
+test('配额表生成 14 府 × 5 类输入框并带合计', () => {
   const app = loadApp().app;
   app.state.quotas = { yingtian: { 制作: 8, 农务: 2 } };
   const html = app.quotaRowsHTML();
-  assert.equal((html.match(/data-quota-city="/g) || []).length, 45);
+  assert.equal((html.match(/data-quota-city="/g) || []).length, 70);
   assert.match(html, /data-quota-city="yingtian" data-quota-cat="制作" value="8"/);
   assert.match(html, /data-quota-sum="yingtian">10<\/td>/);
   assert.match(app.RULES_HTML, /<li data-rule="quota">/);
