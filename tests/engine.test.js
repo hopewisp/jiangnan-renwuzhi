@@ -681,3 +681,89 @@ test('分卷总览：应用自定义重排后统计的是重排后的分配', ()
   assert.equal(yt.stays, 1);
   assert.equal(data.totals.count, 258);
 });
+
+// 规则草稿当前生效的非叠加规则（与 isCuratedRuleset 的 active 口径一致：排除 caps / quota 叠加项）
+function activePriorityRules(app, order, checked) {
+  const overlay = ['caps', 'quota'];
+  return order.filter(id => {
+    if (overlay.includes(id)) return false;
+    if (id === 'unique') return true;
+    if (id === 'building') return !!(checked.building || checked.rare || checked.toushi);
+    return !!checked[id];
+  });
+}
+
+test('预设整理：默认分配 / 初期开荒 / 中后期八府 的规则组合', () => {
+  const app = loadApp().app;
+  assert.deepEqual(plain(activePriorityRules(app, app.RULE_ORDER_DEFAULT, app.RULE_CHECKED_DEFAULT)), ['unique', 'building', 'statue', 'specialty', 'relation', 'history']);
+  assert.equal(app.isCuratedRuleset(app.RULE_ORDER_DEFAULT, app.RULE_CHECKED_DEFAULT), true);
+  // 初期开荒：去掉雕像与地标，只勾应天 / 苏州
+  assert.deepEqual(plain(activePriorityRules(app, app.EARLY_ORDER, app.EARLY_CHECKED)), ['unique', 'owned', 'unlocked', 'building', 'dev', 'relation', 'history']);
+  assert.equal(app.EARLY_CHECKED.statue, false);
+  assert.equal(app.EARLY_CHECKED.specialty, false);
+  assert.equal(app.EARLY_CHECKED.quota, false);
+  assert.equal(app.EARLY_CHECKED.balance, false);
+  // 中后期八府：8 州府 + 关系排在均衡之前 + 配额开启
+  assert.deepEqual(plain(activePriorityRules(app, app.MID_ORDER, app.MID_CHECKED)), ['unique', 'unlocked', 'building', 'relation', 'balance', 'statue', 'specialty', 'history']);
+  assert.equal(app.MID_CHECKED.quota, true);
+  assert.equal(app.MID_CHECKED.owned, false);
+  assert.equal(app.MID_CHECKED.dev, false);
+  assert.ok(app.MID_ORDER.indexOf('relation') < app.MID_ORDER.indexOf('balance'));
+  assert.deepEqual(plain(app.PREF_CITY_IDS), ['yingtian', 'suzhou', 'hangzhou', 'songjiang', 'huizhou', 'yangzhou', 'shaoxing', 'ningbo']);
+  // 引擎范围保持 14 个地点：配额表仍是 14 行 × 5 类
+  assert.equal((app.quotaRowsHTML().match(/<tr>/g) || []).length, 14);
+});
+
+test('预设按钮：填入草稿并可识别当前预设，不改上限 / 配额数值', () => {
+  const app = loadApp().app;
+  assert.equal(app.presetDraftName(), 'default');
+  app.state.cityCaps = { yingtian: 50 };
+  app.state.quotas = { yingtian: { 制作: 3 } };
+  app.applyPresetDraft('early');
+  assert.equal(app.presetDraftName(), 'early');
+  assert.deepEqual(plain(app.state.unlockedCities), ['yingtian', 'suzhou']);
+  assert.equal(app.state.ruleChecked.owned, true);
+  assert.equal(app.state.ruleChecked.statue, false);
+  app.applyPresetDraft('mid');
+  assert.equal(app.presetDraftName(), 'mid');
+  assert.deepEqual(plain(app.state.unlockedCities), plain(app.PREF_CITY_IDS));
+  assert.equal(app.state.ruleChecked.quota, true);
+  assert.equal(app.state.ruleChecked.balance, true);
+  assert.equal(app.state.ruleChecked.owned, false);
+  // 已填的上限 / 配额数值保留
+  assert.deepEqual(plain(app.state.cityCaps), { yingtian: 50 });
+  assert.deepEqual(plain(app.state.quotas), { yingtian: { 制作: 3 } });
+  app.applyPresetDraft('default');
+  assert.equal(app.presetDraftName(), 'default');
+  assert.equal(app.state.ruleChecked.quota, false);
+  assert.deepEqual(plain(app.state.unlockedCities), ['yingtian', 'suzhou']);
+  // 改动任意一项后不再匹配预设
+  app.state.ruleChecked.statue = false;
+  assert.equal(app.presetDraftName(), null);
+});
+
+test('中后期八府预设：已解锁只勾 8 个州府，重排后 258 人全部落在 8 州府', () => {
+  const app = loadApp().app;
+  app.applyPresetDraft('mid');
+  applyLike(app);
+  const pref = new Set(app.PREF_CITY_IDS);
+  let inPref = 0, outside = 0;
+  app.BASE_EIGHT_VOLS.forEach(base => {
+    const vol = app.customEightVols.find(v => v.id === base.id);
+    const n = vol.figures.length;
+    if (pref.has(base.id)) inPref += n; else outside += n;
+  });
+  assert.equal(inPref, 258);
+  assert.equal(outside, 0);
+});
+
+test('全部规则取消勾选：只剩唯一归属，所有人按默认归属原地不动，暂住仍固定', () => {
+  const app = loadApp().app;
+  Object.keys(app.state.ruleChecked).forEach(k => { app.state.ruleChecked[k] = k === 'unique'; });
+  const asg = plain(app.computeRuleAssignment());
+  for (const n of Object.keys(app.NODES)) assert.equal(asg[n], app.BASE_CITY_OF[n], `${n} 应留在默认归属`);
+  app.state.stays['钟馗'] = 'yingtian';
+  const asg2 = plain(app.computeRuleAssignment());
+  assert.equal(asg2['钟馗'], 'yingtian');
+  assert.equal(asg2['李煜'], app.BASE_CITY_OF['李煜']);
+});

@@ -50,8 +50,14 @@ const RULE_ORDER_DEFAULT = ['unique','owned','unlocked','quota','building','dev'
 const RULE_CHECK_IDS = RULE_ORDER_DEFAULT.concat(['rare','toushi']);
 const RULE_CHECKED_DEFAULT = Object.assign({}, CURATED_CHECKED);
 const EARLY_ORDER = ['unique','owned','unlocked','quota','building','dev','balance','statue','relation','specialty','history','caps'];
-const EARLY_CHECKED = {unique:true, owned:true, unlocked:true, caps:true, quota:false, building:true, rare:true, toushi:true, dev:true, balance:false, statue:true, relation:true, specialty:false, history:true};
+// 初期开荒：只排已拥有、只开应天/苏州，靠开荒发展优先集中发展；不勾「雕像与地标优先」
+const EARLY_CHECKED = {unique:true, owned:true, unlocked:true, caps:true, quota:false, building:true, rare:true, toushi:true, dev:true, balance:false, statue:false, relation:true, specialty:false, history:true};
 const DEFAULT_UNLOCKED = ['yingtian','suzhou'];
+// 8 个州府的 id（不含鸡鸣山与江宁县等 5 处其他地点）：中后期八府预设的默认已解锁列表
+const PREF_CITY_IDS = ((MODE_BY_ID.eight && MODE_BY_ID.eight.volumes) || []).map(c => c.id);
+// 中后期八府：关系排在均衡之前（均衡只调整无关系可牵引的人）；配额与上限默认开启，不填数值即不限
+const MID_ORDER = ['unique','owned','unlocked','quota','building','dev','relation','balance','statue','specialty','history','caps'];
+const MID_CHECKED = {unique:true, owned:false, unlocked:true, caps:true, quota:true, building:true, rare:true, toushi:true, dev:false, balance:true, statue:true, specialty:true, relation:true, history:true};
 function legacyRuleChecked(id, src, oldVer) {
   if (src && typeof src[id] === 'boolean') return src[id];
   // 入住上限在可以勾选之前始终生效，旧数据里没有它的勾选状态，按已勾选处理
@@ -289,16 +295,28 @@ function isCuratedRuleset(order, checked) {
   return active.join(',') === CURATED_ORDER.join(',') &&
     PRIORITY_RULE_IDS.every(id => !!checked[id] === !!CURATED_CHECKED[id]);
 }
+const PRESET_DEFS = {
+  default: { order: RULE_ORDER_DEFAULT, checked: RULE_CHECKED_DEFAULT, unlocked: DEFAULT_UNLOCKED },
+  early: { order: EARLY_ORDER, checked: EARLY_CHECKED, unlocked: DEFAULT_UNLOCKED },
+  mid: { order: MID_ORDER, checked: MID_CHECKED, unlocked: PREF_CITY_IDS },
+};
+// 当前草稿与哪套预设一致（用于预设按钮高亮）；默认分配看 order + checked 即可（已解锁州府未勾选，不生效）
+function presetDraftName() {
+  const sameOrder = o => state.ruleOrder.join(',') === o.join(',');
+  const sameChecked = c => RULE_CHECK_IDS.every(id => !!state.ruleChecked[id] === !!c[id]);
+  const sameUnlocked = ids => state.unlockedCities.slice().sort().join(',') === ids.slice().sort().join(',');
+  if (sameOrder(PRESET_DEFS.default.order) && sameChecked(PRESET_DEFS.default.checked)) return 'default';
+  if (sameOrder(PRESET_DEFS.early.order) && sameChecked(PRESET_DEFS.early.checked) && sameUnlocked(PRESET_DEFS.early.unlocked)) return 'early';
+  if (sameOrder(PRESET_DEFS.mid.order) && sameChecked(PRESET_DEFS.mid.checked) && sameUnlocked(PRESET_DEFS.mid.unlocked)) return 'mid';
+  return null;
+}
+// 预设只填规则草稿（勾选、顺序、已解锁州府），上限 / 配额数值保留；仍需点「按当前规则重排」生效
 function applyPresetDraft(name) {
-  if (name === 'early') {
-    state.ruleOrder = EARLY_ORDER.slice();
-    state.ruleChecked = Object.assign({}, EARLY_CHECKED);
-    state.unlockedCities = DEFAULT_UNLOCKED.slice();
-  } else if (name === 'mid') {
-    state.ruleOrder = RULE_ORDER_DEFAULT.slice();
-    state.ruleChecked = Object.assign({}, RULE_CHECKED_DEFAULT);
-    state.unlockedCities = EIGHT_CITY_IDS.slice();
-  }
+  const def = PRESET_DEFS[name];
+  if (!def) return;
+  state.ruleOrder = def.order.slice();
+  state.ruleChecked = Object.assign({}, def.checked);
+  state.unlockedCities = def.unlocked.slice();
   renderRules();
 }
 
@@ -1215,7 +1233,7 @@ let RULES_HTML = `<div class="rules-box">
           <label class="rule-subitem"><input type="checkbox" data-rule-check="toushi"><span><b>投食槽类特殊去重</b>：史立清、燕阿紫、钟驰、邓远鹄、桃朵儿、高优 6 位投食槽类角色，每府至多安排 1 人。</span></label>
         </div>
       </li>
-      <li data-rule="balance"><i>5</i><b>州府均衡与人才补缺</b>：优先补齐各府缺少的天赋（农务、建造、制作、理财、探险），并疏散人数或独行扎堆的州府；鸡鸣山不参与均衡。若「人物关系尽量同府」排在其前，不会拆散已有（已拥有）关系的人，只调整无关系可牵引者；若「历史与故事补齐」排在其前，有明确历史线索的人不会被挪走，无线索或线索打平的人再由本规则继续分配。</li>
+      <li data-rule="balance"><i>5</i><b>州府均衡与人才补缺</b>：优先补齐各府缺少的天赋（农务、建造、制作、理财、探险），并疏散人数或独行扎堆的州府；鸡鸣山与江宁县、白雪镇、棕影岛、龙宫、椰子岛不参与均衡。若「人物关系尽量同府」排在其前，不会拆散已有（已拥有）关系的人，只调整无关系可牵引者；若「历史与故事补齐」排在其前，有明确历史线索的人不会被挪走，无线索或线索打平的人再由本规则继续分配。</li>
       <li data-rule="statue"><i>3</i><b>雕像与地标优先</b>：在允许的州府中，优先去有对应雕像 / 地标祝福的州府（如罗素月 → 苏州白公狸、李星罗 → 应天桃花村）；不会突破『天赋建筑限定』划定的范围。
         <details class="rule-detail"><summary>查看雕像与地标对应表</summary><table class="rule-table"><thead><tr><th>州府</th><th>雕像 / 地标</th><th>祝福建筑（相关天赋）</th></tr></thead><tbody><tr><td rowspan="6">应天</td><td>青龙雕像</td><td>林场、造纸厂、锯木厂</td></tr><tr><td>织女雕像</td><td>织布坊、裁缝铺</td></tr><tr><td>当康雕像</td><td>农田、鱼塘</td></tr><tr><td>灶神雕像</td><td>水井、餐馆</td></tr><tr><td>财神雕像</td><td>画室、布匹店</td></tr><tr><td>桃花村（地标）</td><td>采集类（桃花村限定）</td></tr><tr><td rowspan="7">苏州</td><td>仙鹤铜像</td><td>寿材店、炼丹炉</td></tr><tr><td>白公狸</td><td>炼丹炉、药铺、草药田</td></tr><tr><td>美仁狸</td><td>丝织坊、绣坊</td></tr><tr><td>通贵狸</td><td>丝绸店</td></tr><tr><td>分水狸</td><td>画室、寿材店</td></tr><tr><td>玄武铜像</td><td>养鸭场、鱼塘</td></tr><tr><td>海涌狸</td><td>林场、锯木厂</td></tr><tr><td rowspan="2">扬州</td><td>西王母像</td><td>玉器工坊</td></tr><tr><td>千秋灵漆</td><td>漆树林</td></tr><tr><td rowspan="1">松江</td><td>盐事司</td><td>煮盐场</td></tr></tbody></table></details>
       </li>
@@ -2287,15 +2305,17 @@ function buildRulesHTML() {
     list.appendChild(li);
   });
   const status = computeRulesStatusText();
+  const presetNow = presetDraftName();
+  const presetCls = id => `preset-btn${presetNow === id ? ' is-active' : ''}`;
   const actions = document.createElement('div');
   actions.className = 'rules-actions';
-  actions.innerHTML = `<div class="rules-presets"><span>预设：</span><button type="button" class="preset-btn" data-rules-preset="early">初期开荒（推荐）</button><button type="button" class="preset-btn" data-rules-preset="mid">中后期八府</button></div>
+  actions.innerHTML = `<div class="rules-presets"><span>预设：</span><button type="button" class="${presetCls('default')}" data-rules-preset="default" title="默认精调：建筑限定 + 雕像/特色/关系/历史，不按拥有过滤，不限地点">默认分配（推荐）</button><button type="button" class="${presetCls('early')}" data-rules-preset="early" title="前期：只排已拥有角色，只在已解锁的应天 / 苏州开荒">初期开荒</button><button type="button" class="${presetCls('mid')}" data-rules-preset="mid" title="后期：已解锁只勾 8 个州府，关系优先 + 均衡补缺 + 天赋配额">中后期八府</button></div>
     <div class="rules-status">${status}</div>
     <div class="rules-btns">
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
       <button type="button" class="rule-btn primary" id="rulesApplyBtn">按当前规则重排</button>
     </div>
-    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府，计入该府人数和配额名额。</div>`;
+    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府，计入该府人数和配额名额。预设只填入规则勾选、顺序与已解锁州府，已填的上限 / 配额数值会保留（未勾选时不生效）；「恢复默认分配」才会清空已填数值并恢复默认。全部规则都不勾时只保留「唯一归属」：所有人按默认归属原地不动，暂住人物仍固定在暂住地点。</div>`;
   box.appendChild(actions);
   return box.outerHTML;
 }
