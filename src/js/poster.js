@@ -1096,7 +1096,7 @@ let RULES_HTML = `<div class="rules-box">
 // 数据来自 window.BUILDINGS：附件《江南百景图_建筑州府对照表》+ 天赋点名的场所 / 书局；talent=true 表示有居民天赋点名
 const BUILDINGS = window.BUILDINGS || [];
 const BT_CATS = ['农务', '制作', '商业', '场所'];
-const BT_CITY_NAMES = ['应天', '苏州', '杭州', '松江', '徽州', '扬州', '绍兴', '宁波', '鸡鸣山'];
+const BT_CITY_NAMES = ['应天', '苏州', '杭州', '松江', '徽州', '扬州', '绍兴', '宁波', '鸡鸣山', '江宁县', '白雪镇', '棕影岛', '龙宫', '椰子岛'];
 const buildingFilter = { cat: 'all', op: 'any', n: 2, city: 'all' };   // op: any 不限 / max 不超过 n 个 / eq 正好 n 个；city: all 不限
 function filterBuildings() {
   return BUILDINGS.filter(b => {
