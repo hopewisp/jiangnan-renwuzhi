@@ -676,7 +676,7 @@ img{max-width:100%}
 .rule-drag i{display:block;width:3px;height:3px;border-radius:50%;background:currentColor}
 .rule-drag:hover{color:var(--cinnabar);background:rgba(250,244,230,.95);border-color:rgba(162,119,47,.28)}
 .rule-drag:active{cursor:grabbing;background:rgba(165,62,47,.08)}
-.rules-actions{margin-top:12px;padding-top:10px;border-top:1px dashed rgba(83,64,39,.28);font-family:var(--font-sans)}
+.rules-actions{position:sticky;bottom:0;z-index:5;background:#fffdf7;margin-top:12px;padding:10px 0 2px;border-top:1px dashed rgba(83,64,39,.28);font-family:var(--font-sans);box-shadow:0 -8px 14px -10px rgba(40,30,15,.35)}
 .rules-status{font-size:11.5px;color:var(--ink2);margin-bottom:7px}
 .rules-btns{display:flex;justify-content:flex-end;gap:8px}
 .rule-btn{height:32px;padding:0 14px;border-radius:999px;font-size:12px;font-family:var(--font-sans);cursor:pointer;border:1px solid rgba(83,64,39,.3);background:#fffdf7;color:var(--ink2)}
