@@ -35,6 +35,7 @@
 - `.rules-box` 增加 `rules-tabbed` 类，标题不再 sticky（Tab 栏成为顶部吸附条）；底部操作区（预设 / 状态 / 按钮 / 使用说明）仍固定在底部。
 - 切换 Tab、勾选复选框、点预设、拖动排序都不会丢失当前 Tab；拖动排序仍只在 `.rules-ordered` 内生效。
 - 浏览器验证：默认显示硬性 Tab（有序 panel hidden）、点有序 Tab 切换、有序 Tab 内切换复选框/拖动 relation→specialty 前 Tab 保持、硬性区 0 个拖动柄 / 有序区 7 个、底部按钮始终可见。
+- 追加（用户指出 Tab 上方有条细边）：来源是 `.rules-title` 的 `border-bottom: 3px double` —— 滚动到标题刚好快滚出时，其底边框在 Tab 栏上方露出约 3px。Tab 版式中改为 `.rules-tabbed .rules-title{position:static;margin:0 0 2px;padding:2px 64px 2px 0;border-bottom:0}`，标题不再带底边框（Tab 栏自带下边线）；各滚动位置验证 Tab 上方不再出现任何线条。
 
 ## 测试
 
