@@ -839,3 +839,7 @@ img{max-width:100%}
 .only-person{position:relative}
 /* 只看筛选面板：关系群头像块改为近似正方形网格（列数按人数自动取 √n 向上取整） */
 .only-people{display:grid;grid-template-columns:repeat(var(--only-cols,4),52px);column-gap:6px;row-gap:8px;justify-content:start}
+
+/* 只看筛选面板：关系群方块本身也横向流式排列，利用整行宽度 */
+.only-panel-body{flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:14px 24px}
+.only-group{flex:0 0 auto}
