@@ -1,4 +1,4 @@
-/* 江南百景图 · 九府人物志 · 长卷海报版 */
+/* 江南百景图 · 八府人物志 · 长卷海报版 */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -383,7 +383,7 @@ function renderFilters() {
   });
   $('#filterRow').innerHTML = `<span class="filter-label">关系筛选</span>` + TYPE_ORDER.map(t =>
     `<button class="chip-btn${state.hidden.has(t) ? ' is-off' : ''}" type="button" data-type="${t}" aria-pressed="${!state.hidden.has(t)}"><span class="line-sample edge-${t}"></span>${TYPE_LABEL[t]}<span>${counts[t]}</span></button>`
-  ).join('') + `<button class="label-toggle${state.showLabels ? ' is-on' : ''}" id="labelToggle" type="button" aria-pressed="${state.showLabels}" title="切换是否显示连线上的关系名称（默认显示）">关系名称</button>` + `<span class="filter-hint">悬停人物高亮关系并显示名称 · 点击人物看生平 · 点击连线/关系胶囊看考释</span>` + `<button class="rules-open-btn data-open-btn" id="dataOpenBtn" type="button" aria-haspopup="dialog" title="导出或导入本地保存的数据">导入 / 导出</button>` + (state.mode === 'eight' ? `<button class="rules-open-btn${customEightVols ? ' is-custom' : ''}" id="rulesOpenBtn" type="button" aria-haspopup="dialog">九府分卷 · 分配规则${customEightVols ? ' · 自定义' : ''}</button>` : '');
+  ).join('') + `<button class="label-toggle${state.showLabels ? ' is-on' : ''}" id="labelToggle" type="button" aria-pressed="${state.showLabels}" title="切换是否显示连线上的关系名称（默认显示）">关系名称</button>` + `<span class="filter-hint">悬停人物高亮关系并显示名称 · 点击人物看生平 · 点击连线/关系胶囊看考释</span>` + `<button class="rules-open-btn data-open-btn" id="dataOpenBtn" type="button" aria-haspopup="dialog" title="导出或导入本地保存的数据">导入 / 导出</button>` + (state.mode === 'eight' ? `<button class="rules-open-btn${customEightVols ? ' is-custom' : ''}" id="rulesOpenBtn" type="button" aria-haspopup="dialog">八府分卷 · 分配规则${customEightVols ? ' · 自定义' : ''}</button>` : '');
 }
 function updateLivedCount() {
   const total = Object.keys(NODES).length;
@@ -530,7 +530,7 @@ function figureHTML(f, lived) {
   const isOwned = state.owned.has(f.name);
   // 暂住且已按重排落在暂住的府（规则应用后是正常成员，不再出现在「暂住人物」区块）
   const inStayCity = !!state.stays[f.name] && state.stays[f.name] === CITY_OF[f.name];
-  // 筛选用的暂住标记：九府分卷里只看落在暂住府的，全人物总卷里凡设有暂住的都算
+  // 筛选用的暂住标记：八府分卷里只看落在暂住府的，全人物总卷里凡设有暂住的都算
   const isStay = !!state.stays[f.name] && (state.mode === 'all' || inStayCity);
   const tier = n.tier || '';
   return `<div class="fig${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}" data-name="${esc(f.name)}" data-section="${f.sectionIndex}" style="left:${(f.x - 75).toFixed(1)}px;top:${f.y.toFixed(1)}px">
@@ -1027,7 +1027,7 @@ async function handleDataFileChange(ev) {
 }
 
 let RULES_HTML = `<div class="rules-box">
-    <div class="rules-title">九府分卷 · 分配规则</div>
+    <div class="rules-title">八府分卷 · 分配规则</div>
     <ol class="rules-list">
       <li data-rule="unique"><i>1</i><b>唯一归属</b>：每人只归一处州府；独处人物归入「同府独行」。</li>
       <li data-rule="owned"><i>2</i><b>仅按已拥有分配</b>：只分配并展示已拥有角色；未拥有角色不显示，也不参与关系牵引。</li>
@@ -1924,7 +1924,7 @@ function applyRuleset() {
   saveView();
   renderModeNav(); renderTabs(); renderPoster();
   window.scrollTo({top: 0, behavior: 'smooth'});
-  toast(customEightVols ? '已按当前勾选与排序重排九府分卷' : '已显示默认精调分配');
+  toast(customEightVols ? '已按当前勾选与排序重排八府分卷' : '已显示默认精调分配');
 }
 function resetRuleset() {
   state.ruleOrder = RULE_ORDER_DEFAULT.slice();
@@ -2128,7 +2128,7 @@ function buildRulesHTML() {
   const status = computeRulesStatusText();
   const actions = document.createElement('div');
   actions.className = 'rules-actions';
-  actions.innerHTML = `<div class="rules-presets"><span>预设：</span><button type="button" class="preset-btn" data-rules-preset="early">初期开荒（推荐）</button><button type="button" class="preset-btn" data-rules-preset="mid">中后期九府</button></div>
+  actions.innerHTML = `<div class="rules-presets"><span>预设：</span><button type="button" class="preset-btn" data-rules-preset="early">初期开荒（推荐）</button><button type="button" class="preset-btn" data-rules-preset="mid">中后期八府</button></div>
     <div class="rules-status">${status}</div>
     <div class="rules-btns">
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
@@ -2687,7 +2687,7 @@ async function confirmClearStays() {
   const ok = await confirmDialog({
     title: '清空暂住',
     message: `将清空 ${stays} 人的暂住记录。`,
-    notes: ['已入住标记与已拥有不受影响。'].concat(state.rulesApplied && customEightVols ? ['暂住清空后，九府分卷会立即按已应用的规则重新排布。'] : []),
+    notes: ['已入住标记与已拥有不受影响。'].concat(state.rulesApplied && customEightVols ? ['暂住清空后，八府分卷会立即按已应用的规则重新排布。'] : []),
     okText: '清空',
   });
   if (!ok) return;
