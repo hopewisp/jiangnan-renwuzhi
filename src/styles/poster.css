@@ -191,6 +191,16 @@ img{max-width:100%}
 .poster.only-lived .conn:not(.is-lived-edge),.poster.only-lived .chip:not(.is-lived-edge){opacity:.12}
 .poster.only-lived .has-focus .fig:not(.is-lived){opacity:.08}
 
+/* only stay */
+.poster.only-stay .fig:not(.is-stay){opacity:.16;filter:grayscale(1)}
+.poster.only-stay .fig:not(.is-stay) .lived-btn,.poster.only-stay .fig:not(.is-stay) .owned-btn{opacity:.7}
+.poster.only-stay .conn,.poster.only-stay .chip{opacity:.12}
+.poster.only-stay .has-focus .fig:not(.is-stay){opacity:.08}
+.poster.only-stay .map-node:not(.is-stay){opacity:.14;filter:grayscale(1)}
+.poster.only-stay .map-edge{opacity:.05}
+.poster.only-stay .pair-person:not(.is-stay){opacity:.18;filter:grayscale(1)}
+.poster.only-stay .pair-link{opacity:.25}
+
 /* footer */
 .poster-foot{margin-top:10px;padding-top:14px;border-top:3px double rgba(46,41,34,.45);display:flex;justify-content:space-between;gap:20px;font-size:11px;color:var(--muted);font-family:var(--font-sans);line-height:1.8}
 
@@ -570,7 +580,7 @@ img{max-width:100%}
 .status-clear:hover{background:rgba(165,62,47,.1);color:var(--cinnabar)}
 /* 类里设了 display 会盖掉 hidden 的默认隐藏，必须显式写 */
 .status-clear[hidden]{display:none}
-.status-group.stay-group{padding-left:7px}
+.status-group.stay-group .pill-btn.is-on{background:var(--gold)}
 .status-group.stay-group .lived-count b{color:var(--gold)}
 @media print{.status-group{display:none!important}}
 

@@ -565,3 +565,16 @@ test('未凑满按草稿实时预估：改了配额还没应用也能提示', ()
   app.state.quotas = { yingtian: { 制作: 8 } };
   assert.doesNotMatch(app.quotaPanelWarnText(), /未凑满/);
 });
+
+test('只看暂住：有暂住的人带 is-stay 类；清空暂住后退出只看暂住', () => {
+  const app = loadApp().app;
+  const fig = { name: '钟馗', x: 0, y: 0, sectionIndex: 0 };
+  assert.doesNotMatch(app.figureHTML(fig, new Set()), /is-stay/);
+  app.state.stays['钟馗'] = 'yingtian';   // 钟馗默认在苏州，暂住应天
+  const html = app.figureHTML(fig, new Set());   // 全人物总卷：不带小标，但带 is-stay 供筛选
+  assert.match(html, /class="fig[^"]* is-stay/);
+  assert.doesNotMatch(html, /stay-tag/);
+  app.state.onlyStay = true;
+  assert.equal(app.clearStays(), 1);
+  assert.equal(app.state.onlyStay, false);
+});

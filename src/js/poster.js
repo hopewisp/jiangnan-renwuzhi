@@ -104,6 +104,7 @@ const state = {
   dataOpen: false,
   owned: new Set(),
   onlyOwned: false,
+  onlyStay: false,
   stays: {},
   showLabels: true,
   drawerStack: [],
@@ -398,6 +399,8 @@ function updateLivedCount() {
   if (stayCount) stayCount.innerHTML = `暂住 <b>${stays}</b> 人`;
   const stayClearBtn = $('#stayClearBtn');
   if (stayClearBtn) stayClearBtn.hidden = !stays;
+  const stayFilter = $('#stayFilter');
+  if (stayFilter) stayFilter.classList.toggle('is-on', state.onlyStay);
 }
 
 /* ---------- connectors SVG ---------- */
@@ -526,14 +529,16 @@ function figureHTML(f, lived) {
   const isLived = lived.has(f.name);
   const isOwned = state.owned.has(f.name);
   // 暂住且已按重排落在暂住的府（规则应用后是正常成员，不再出现在「暂住人物」区块）
-  const isStay = !!state.stays[f.name] && state.stays[f.name] === CITY_OF[f.name];
+  const inStayCity = !!state.stays[f.name] && state.stays[f.name] === CITY_OF[f.name];
+  // 筛选用的暂住标记：九府分卷里只看落在暂住府的，全人物总卷里凡设有暂住的都算
+  const isStay = !!state.stays[f.name] && (state.mode === 'all' || inStayCity);
   const tier = n.tier || '';
   return `<div class="fig${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}" data-name="${esc(f.name)}" data-section="${f.sectionIndex}" style="left:${(f.x - 75).toFixed(1)}px;top:${f.y.toFixed(1)}px">
     <button class="fig-main" type="button" data-name="${esc(f.name)}" aria-label="查看${esc(f.name)}">
       <span class="fig-art">
         <img src="${esc(imgSrc(n))}" alt="${esc(f.name)}" draggable="false">
       </span>
-      <span class="fig-name">${esc(f.name)}${tier ? `<i class="tier t-${esc(tier)}">${esc(tier)}</i>` : ''}${isStay ? '<i class="stay-tag" title="手动暂住：重排时固定在此府，计入该府人数和配额名额">暂住</i>' : ''}</span>
+      <span class="fig-name">${esc(f.name)}${tier ? `<i class="tier t-${esc(tier)}">${esc(tier)}</i>` : ''}${inStayCity ? '<i class="stay-tag" title="手动暂住：重排时固定在此府，计入该府人数和配额名额">暂住</i>' : ''}</span>
       <span class="fig-cap">${esc(n.epithet || '')}</span>
     </button>
     <button class="lived-btn" type="button" data-lived="${esc(f.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓ 已入住' : '＋ 入住'}</button>
@@ -582,7 +587,8 @@ function mapSectionHTML(sec, si, nLived) {
   const clusters = m.clusters.map(c => `<div class="map-cluster" style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--cc:${c.color}"><span class="map-cluster-label">${esc(c.label)}<i>${c.count}</i></span></div>`).join('');
   const nodes = m.nodes.map(n => {
     const nd = NODES[n.name]; const lv = state.lived.has(n.name); const ow = state.owned.has(n.name);
-    return `<div class="map-node${lv ? ' is-lived' : ''}${ow ? ' is-owned' : ''}" data-map-name="${esc(n.name)}" style="left:${n.left}px;top:${n.top}px">
+    const st = !!state.stays[n.name] && (state.mode === 'all' || state.stays[n.name] === CITY_OF[n.name]);
+    return `<div class="map-node${lv ? ' is-lived' : ''}${ow ? ' is-owned' : ''}${st ? ' is-stay' : ''}" data-map-name="${esc(n.name)}" style="left:${n.left}px;top:${n.top}px">
       <button class="map-main" type="button" data-map-name="${esc(n.name)}" title="${esc(n.name)} · ${esc(nd.epithet || '')}">
         <span class="map-art"><img src="${esc(imgSrc(nd))}" alt="${esc(n.name)}" draggable="false"></span>
         <span class="map-name">${esc(n.name)}</span>
@@ -647,7 +653,8 @@ function setMapFocus(name) {
 function pairPersonHTML(f) {
   const n = NODES[f.name]; const lv = state.lived.has(f.name);
   const ow = state.owned.has(f.name);
-  return `<div class="pair-person${lv ? ' is-lived' : ''}${ow ? ' is-owned' : ''}" data-person="${esc(f.name)}">
+  const st = !!state.stays[f.name] && (state.mode === 'all' || state.stays[f.name] === CITY_OF[f.name]);
+  return `<div class="pair-person${lv ? ' is-lived' : ''}${ow ? ' is-owned' : ''}${st ? ' is-stay' : ''}" data-person="${esc(f.name)}">
     <button class="pair-main" type="button" data-pair-name="${esc(f.name)}" title="${esc(f.name)} · ${esc(n.epithet || '')}">
       <span class="pair-art"><img src="${esc(imgSrc(n))}" alt="${esc(f.name)}" draggable="false"></span>
       <span class="pair-name">${esc(f.name)}</span>
@@ -2322,7 +2329,7 @@ function renderPoster() {
 
   const poster = $('#poster');
   poster.innerHTML = html;
-  poster.className = 'poster' + (state.onlyLived ? ' only-lived' : '') + (state.onlyOwned ? ' only-owned' : '') + (state.showLabels ? ' show-labels' : '') + TYPE_ORDER.filter(t => state.hidden.has(t)).map(t => ' hide-' + t).join('');
+  poster.className = 'poster' + (state.onlyLived ? ' only-lived' : '') + (state.onlyOwned ? ' only-owned' : '') + (state.onlyStay ? ' only-stay' : '') + (state.showLabels ? ' show-labels' : '') + TYPE_ORDER.filter(t => state.hidden.has(t)).map(t => ' hide-' + t).join('');
   renderFilters();
   renderRules();
   updateLivedCount();
@@ -2651,6 +2658,8 @@ function clearStays() {
   const n = Object.keys(state.stays).length;
   if (!n) return 0;
   state.stays = {};
+  // 清空后没有暂住的人，「只看暂住」再开着整页都会变灰
+  state.onlyStay = false;
   saveStays();
   if (state.rulesApplied && customEightVols) {
     rebuildAppliedVolumes();
@@ -2882,6 +2891,11 @@ $('#livedFilter').addEventListener('click', () => {
 });
 $('#livedClearBtn').addEventListener('click', confirmClearLived);
 $('#stayClearBtn').addEventListener('click', confirmClearStays);
+$('#stayFilter').addEventListener('click', () => {
+  state.onlyStay = !state.onlyStay;
+  renderPoster();
+  toast(state.onlyStay ? '只看暂住居民' : '显示全部居民');
+});
 $('#ownedFilter').addEventListener('click', () => {
   state.onlyOwned = !state.onlyOwned;
   renderPoster();
