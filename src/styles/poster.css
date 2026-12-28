@@ -111,12 +111,12 @@ img{max-width:100%}
 .fig-art img{height:150px;width:auto;max-width:150px;object-fit:contain;filter:drop-shadow(0 4px 5px rgba(45,32,16,.18));transition:transform .18s ease,filter .18s ease;pointer-events:none}
 .fig-main:hover .fig-art img{transform:translateY(-4px) scale(1.03);filter:drop-shadow(0 8px 10px rgba(45,32,16,.24))}
 .fig-name{display:block;font-size:18px;font-weight:700;line-height:1.35;margin-top:6px;white-space:nowrap}
-.fig-name .tier{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;font-size:10px;font-family:var(--font-sans);font-weight:700;vertical-align:2px;margin-left:3px;border:1px solid currentColor;color:var(--gold)}
+.fig-name .tier{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:999px;font-size:10px;font-family:var(--font-sans);font-weight:700;line-height:1;vertical-align:2px;margin-left:3px;border:1px solid currentColor;color:var(--gold);white-space:nowrap}
 .fig-name .tier.t-天{color:var(--cinnabar)}
 .fig-name .tier.t-侯{color:var(--gold)}
 .fig-name .tier.t-卿{color:var(--teal)}
 .fig-name .tier.t-士{color:var(--jade)}
-.fig-name .stay-tag{display:inline-block;margin-left:4px;padding:1px 6px;border:0;border-radius:999px;background:var(--gold);color:#fff8ec;font-size:10px;font-weight:700;font-family:var(--font-sans);font-style:normal;line-height:1.35;letter-spacing:.02em;vertical-align:2px;white-space:nowrap}
+.fig-name .stay-tag{display:inline-block;margin-left:4px;padding:1px 6px;border:0;border-radius:999px;background:var(--teal);color:#fff8ec;font-size:10px;font-weight:700;font-family:var(--font-sans);font-style:normal;line-height:1.35;letter-spacing:.02em;vertical-align:2px;white-space:nowrap}
 .fig-cap{display:block;font-size:11.5px;color:var(--muted);line-height:1.35;font-family:var(--font-sans);height:31px;overflow:hidden;margin-top:1px}
 .lived-btn{position:absolute;top:0;right:2px;z-index:5;border:1px dashed rgba(80,62,38,.4);background:rgba(255,253,247,.92);color:var(--muted);border-radius:999px;font-size:10.5px;font-family:var(--font-sans);padding:1px 6px;line-height:1.5;white-space:nowrap}
 .lived-btn:hover{border-color:var(--cinnabar);color:var(--cinnabar)}
@@ -240,7 +240,7 @@ img{max-width:100%}
 .talent-box{border:1px solid rgba(80,62,38,.22);background:#faf4e6;border-radius:8px;padding:10px 12px;font-size:12.5px;font-family:var(--font-sans);color:var(--ink2);line-height:1.7}
 .talent-box b{font-family:var(--font-serif);color:var(--cinnabar)}
 /* 暂住州府 */
-.badge-stay{background:rgba(162,119,47,.14)!important;border-color:rgba(162,119,47,.55)!important;color:#7a571d!important;font-weight:700}
+.badge-stay{background:rgba(47,106,112,.14)!important;border-color:rgba(47,106,112,.55)!important;color:#24545a!important;font-weight:700}
 .drawer-stay{margin:10px 0 4px;border:1px solid rgba(162,119,47,.38);background:rgba(253,248,235,.75);border-radius:8px;padding:8px 10px 9px;font-family:var(--font-sans)}
 .drawer-stay-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:5px}
 .drawer-stay-head b{font-family:var(--font-serif);font-size:13px;letter-spacing:.08em;color:var(--ink)}
@@ -262,7 +262,7 @@ img{max-width:100%}
 .poster-sec-stay .sec-no{background:var(--gold)}
 .stay-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px 12px;padding:16px 2px 6px}
 .stay-card{position:relative;border:1px solid rgba(162,119,47,.42);background:linear-gradient(180deg,rgba(253,248,235,.94),rgba(252,246,232,.8));border-radius:8px;padding:14px 10px 9px;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:var(--font-sans)}
-.stay-badge{position:absolute;top:-9px;left:10px;background:var(--gold);color:#fff8ec;font-size:10.5px;font-weight:700;padding:1px 9px;border-radius:999px;letter-spacing:.03em;box-shadow:0 2px 5px rgba(120,85,30,.22)}
+.stay-badge{position:absolute;top:-9px;left:10px;background:var(--teal);color:#fff8ec;font-size:10.5px;font-weight:700;padding:1px 9px;border-radius:999px;letter-spacing:.03em;box-shadow:0 2px 5px rgba(30,70,75,.25)}
 .stay-main{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 0 0;cursor:pointer;width:100%;color:inherit}
 .stay-art img{width:88px;height:108px;object-fit:contain;display:block;filter:drop-shadow(0 5px 7px rgba(60,45,25,.18))}
 .stay-name{font-family:var(--font-serif);font-size:14px;font-weight:700;color:var(--ink);display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap;justify-content:center}
@@ -580,8 +580,8 @@ img{max-width:100%}
 .status-clear:hover{background:rgba(165,62,47,.1);color:var(--cinnabar)}
 /* 类里设了 display 会盖掉 hidden 的默认隐藏，必须显式写 */
 .status-clear[hidden]{display:none}
-.status-group.stay-group .pill-btn.is-on{background:var(--gold)}
-.status-group.stay-group .lived-count b{color:var(--gold)}
+.status-group.stay-group .pill-btn.is-on{background:var(--teal)}
+.status-group.stay-group .lived-count b{color:var(--teal)}
 @media print{.status-group{display:none!important}}
 
 .rule-detail{margin:4px 0 0 14px;font-size:11.5px;line-height:1.65;color:var(--ink2)}
