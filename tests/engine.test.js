@@ -952,3 +952,22 @@ test('只看筛选面板：当前选中地点的关系群分组，全部人物 +
   assert.deepEqual(plain(d6.groups.map(g => g.label)), ['暂住人物']);
   assert.deepEqual(plain(d6.groups[0].people), [{ name: '李煜', on: true }]);
 });
+
+test('只看筛选面板悬停聚焦：只保留该人物与相关人物', () => {
+  const app = loadApp().app;
+  app.applyMode('eight');
+  app.state.cityId = 'yingtian';
+  app.state.onlyOwned = true;
+  const present = new Set(app.onlyFilterData().groups.flatMap(g => g.people.map(p => p.name)));
+  const expected = new Set(['白居易']);
+  app.EDGES.forEach(e => {
+    if (e.a === '白居易' && present.has(e.b)) expected.add(e.b);
+    if (e.b === '白居易' && present.has(e.a)) expected.add(e.a);
+  });
+  const rel = plain([...app.onlyRelatedNames('白居易')]);
+  assert.ok(rel.length > 1, '白居易在应天府应有相关人物');
+  assert.deepEqual(rel.slice().sort(), plain([...expected]).sort());
+  // 应天府内没有同城关系的人只返回自己
+  const solo = [...present].find(n => !app.EDGES.some(e => (e.a === n || e.b === n) && present.has(e.a === n ? e.b : e.a)));
+  if (solo) assert.deepEqual(plain([...app.onlyRelatedNames(solo)]), [solo]);
+});

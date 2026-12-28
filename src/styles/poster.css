@@ -850,3 +850,15 @@ img{max-width:100%}
 .only-group{padding:7px 10px 9px;border:1px solid color-mix(in srgb,var(--cc,#8a7a5c) 34%,transparent);background:color-mix(in srgb,var(--cc,#8a7a5c) 6%,#fffdf7);border-radius:8px}
 .only-group-head{color:color-mix(in srgb,var(--cc,#8a7a5c) 72%,var(--ink))}
 .only-panel-body{gap:12px 16px}
+/* 只看筛选面板：悬停聚焦（参考全人物总卷「江南群英」星图：只显示与悬停者相关的人物与连线） */
+.only-panel.has-focus .only-person:not(.is-focus):not(.is-hot){opacity:.14}
+.only-panel.has-focus .only-person.is-focus .only-person-open,.only-panel.has-focus .only-person.is-hot .only-person-open{opacity:1}
+.only-panel.has-focus .only-person.is-focus .only-avatar,.only-panel.has-focus .only-person.is-hot .only-avatar{filter:none}
+.only-panel.has-focus .only-person.is-focus .only-name,.only-panel.has-focus .only-person.is-hot .only-name{color:var(--ink);font-weight:700}
+.only-panel.has-focus .only-edge:not(.is-lit){opacity:.06}
+.only-panel.has-focus .only-edge.is-lit{stroke-width:1.8;stroke-opacity:.95}
+.only-elabel{opacity:0;font-size:9.5px;font-family:var(--font-serif);font-weight:700;fill:var(--ink2);letter-spacing:.02em;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#fffdf7;stroke-width:3px;stroke-linejoin:round}
+.only-elabel.is-lit{opacity:1}
+.only-elabel.edge-legend{fill:#8a6122}
+.only-elabel.edge-game{fill:#9c3829}
+.only-elabel.edge-theme{fill:#4c6b63}

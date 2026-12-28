@@ -614,7 +614,9 @@ function drawOnlyLines() {
       if (!set.has(e.a) || !set.has(e.b)) return;
       const A = pos[e.a], B = pos[e.b];
       if (!A || !B) return;
-      segs.push(`<line class="only-edge edge-${e.type}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+      segs.push(`<line class="only-edge edge-${e.type}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
+      segs.push(`<text class="only-elabel edge-${e.type}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x="${mx.toFixed(1)}" y="${(my - 4).toFixed(1)}">${esc(e.label)}</text>`);
     });
     if (!segs.length) return;
     const w = groupEl.clientWidth, h = groupEl.clientHeight;
@@ -626,6 +628,38 @@ function drawOnlyLines() {
     svg.setAttribute('aria-hidden', 'true');
     svg.innerHTML = segs.join('');
     groupEl.insertBefore(svg, groupEl.firstChild);
+  });
+}
+// 悬停聚焦（参考全人物总卷「江南群英」星图）：只保留悬停者与其相关人物 / 连线，其余淡出
+function onlyRelatedNames(name) {
+  const data = onlyFilterData();
+  if (!data) return new Set([name]);
+  const present = new Set(data.groups.flatMap(g => g.people.map(p => p.name)));
+  const rel = new Set([name]);
+  EDGES.forEach(e => {
+    if (e.a === name && present.has(e.b)) rel.add(e.b);
+    if (e.b === name && present.has(e.a)) rel.add(e.a);
+  });
+  return rel;
+}
+function clearOnlyFocus() {
+  const panel = $('#onlyPanel');
+  if (!panel) return;
+  panel.classList.remove('has-focus');
+  panel.querySelectorAll('.is-focus, .is-hot, .is-lit').forEach(el => el.classList.remove('is-focus', 'is-hot', 'is-lit'));
+}
+function setOnlyFocus(name) {
+  const panel = $('#onlyPanel');
+  if (!panel || panel.hidden || !name) return;
+  const rel = onlyRelatedNames(name);
+  panel.classList.add('has-focus');
+  panel.querySelectorAll('.only-person').forEach(c => {
+    const n = c.dataset.onlyPerson;
+    c.classList.toggle('is-focus', n === name);
+    c.classList.toggle('is-hot', n !== name && rel.has(n));
+  });
+  panel.querySelectorAll('.only-edge, .only-elabel').forEach(el => {
+    el.classList.toggle('is-lit', el.dataset.a === name || el.dataset.b === name);
   });
 }
 
@@ -3493,6 +3527,14 @@ document.addEventListener('dragend', () => {
 });
 
 // hover focus
+const onlyPanelEl = $('#onlyPanel');
+if (onlyPanelEl) {
+  onlyPanelEl.addEventListener('mouseover', ev => {
+    const cell = ev.target.closest('.only-person');
+    if (cell) setOnlyFocus(cell.dataset.onlyPerson); else clearOnlyFocus();
+  });
+  onlyPanelEl.addEventListener('mouseleave', clearOnlyFocus);
+}
 const posterEl = $('#poster');
 posterEl.addEventListener('mouseover', ev => {
   const mapNode = ev.target.closest('.map-node');

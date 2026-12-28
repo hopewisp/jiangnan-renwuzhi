@@ -24,7 +24,7 @@ const API = [
   'MODES', 'MODE_BY_ID', 'ALL_CITY_BY_ID', 'isCityMode', 'viewModeFor', 'applyMode', 'cityStayInfo', 'overviewData',
   'PREF_CITY_IDS', 'EARLY_ORDER', 'EARLY_CHECKED', 'MID_ORDER', 'MID_CHECKED', 'RULE_CHECKED_DEFAULT',
   'applyPresetDraft', 'presetDraftName', 'ensureDefaultRuleset', 'quotaRowsHTML',
-  'RULE_HARD_IDS', 'orderedRuleIds', 'reorderOrderedRules', 'onlyFilterData',
+  'RULE_HARD_IDS', 'orderedRuleIds', 'reorderOrderedRules', 'onlyFilterData', 'onlyRelatedNames',
 ];
 // 顶层 let / const 变量用 getter 取实时值
 const GETTERS = ['customEightVols', 'RULES_HTML', 'CITY_OF', 'CITIES', 'CITY_BY_ID', 'buildingFilter'];

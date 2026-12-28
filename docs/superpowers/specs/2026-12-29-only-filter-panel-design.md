@@ -84,3 +84,14 @@
   `.only-group-head{color:color-mix(in srgb,var(--cc,#8a7a5c) 72%,var(--ink))}`；群间距 `gap:12px 16px`。
 - 卡片 padding 使首列悬停按钮左缘内移（白居易按钮区左 47 ≥ 滚动区左 35），仍完整显示；关系线按含 padding 后的头像 rect 重算，28 条连线正常。
 - 浏览器验证：前四组 `--cc` 依次为 #b5533c / #3f7f86 / #b28a3e / #8a4f6b，边框为同色 34% 透明、底色为同色 6% 混纸色、圆角 8px，标题与圆点同色；组宽约 190px（7 人）、157px（3 人）。
+
+## 追加：悬停人物聚焦相关人物与关系线（2026-12-29，用户：「当鼠标移动到人物上时，会只显示与该人员相关的人物，具体实现方式请参考全人物总卷“江南群英”」）
+
+- 参考「江南群英」星图的 hover focus：
+  - `onlyRelatedNames(name)`（纯函数，可测）：当前面板可见人物集合内，取 `name` 及其通过 `EDGES` 直接相连、且同样在当前地点面板内的邻居，返回 Set。
+  - `setOnlyFocus(name)` / `clearOnlyFocus()`：给 `#onlyPanel` 加/去 `has-focus`，给人物单元加 `is-focus`（悬停者）/ `is-hot`（相关者），给 `.only-edge` 与 `.only-elabel` 加/去 `is-lit`（`data-a`/`data-b` 等于该人物）。
+  - `drawOnlyLines()` 为每条边同时输出 `<line data-a data-b>` 与 `<text class="only-elabel edge-${type}" data-a data-b>`（边中点上方，显示关系名；默认 `opacity:0`，仅 `.is-lit` 时显示，带纸色描边以免压在头像上看不清）。
+  - 监听：`#onlyPanel` 的 `mouseover` 委托（找到 `.only-person` 就 `setOnlyFocus`，否则 `clearOnlyFocus`，因此移到卡片空白也会恢复）与 `mouseleave` 清除；悬停在 `＋入住 / ＋拥有` 按钮上时按钮在人物单元内，聚焦保持。
+  - CSS：`.only-panel.has-focus .only-person:not(.is-focus):not(.is-hot){opacity:.14}`；聚焦/相关人物 open 与头像强制不透明并去掉偏移灰化、姓名加深；`.only-edge:not(.is-lit){opacity:.06}`、`.only-edge.is-lit{stroke-width:1.8;stroke-opacity:.95}`；`.only-elabel.is-lit{opacity:1}`（传说金 / 游戏朱 / 文脉青配色）。
+- 测试：新增 `onlyRelatedNames('白居易')` 等于「自己 + 应天府内与其直接相连的人」，无同城关系的人只返回自己。
+- 浏览器验证：应天府悬停白居易 → `has-focus`、`is-focus`=白居易、`is-hot`=刘禹锡/元稹/李白/杜甫/苏轼；相关连线 5 条 `is-lit`（白居易–苏轼 先后治杭、刘禹锡/元稹/李白/杜甫 游戏羁绊）并显示标签（opacity 1）；无关人物 opacity .14、无关连线 opacity .06；鼠标移开面板后 `has-focus` 清空、标记全部移除并恢复。
