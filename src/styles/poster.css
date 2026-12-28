@@ -837,3 +837,5 @@ img{max-width:100%}
 @media (hover:none){.only-acts{display:flex;bottom:100%}}
 
 .only-person{position:relative}
+/* 只看筛选面板：关系群头像块改为近似正方形网格（列数按人数自动取 √n 向上取整） */
+.only-people{display:grid;grid-template-columns:repeat(var(--only-cols,4),52px);column-gap:6px;row-gap:8px;justify-content:start}

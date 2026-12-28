@@ -56,3 +56,10 @@
 - 取消每个人头像下方常驻的按钮行；`.only-person` 宽度恢复 52px（紧凑），`.only-acts` 改为绝对定位在人物单元上方（`left:50%; bottom:calc(100% - 2px); transform:translateX(-50%)`）、默认 `display:none`；`.only-person:hover .only-acts, .only-person:focus-within .only-acts { display:flex }`，`.only-person{position:relative}` 且 `:hover/:focus-within` 时 `z-index:9` 浮到相邻头像之上（参考星图 `.map-actions` 的悬停操作区）；`@media (hover:none)` 时仍显示按钮（触屏兜底）。
 - 按钮样式改为参考图的描边胶囊：高 20px、字号 10px，「＋入住」朱砂描边、「＋拥有」金色描边，已标记时填充实色；hover 通过 `.only-person` 的后代关系保持不消失。
 - 浏览器验证：未悬停时 `.only-acts` 的 `display` 为 none；鼠标移到白居易头像上（cua.move）后该单元 `:hover` 且按钮 `display:flex`，按钮区位于头像正上方（159–179 vs 头像 179–219，水平居中对齐）；把鼠标移到「✓已拥有」按钮上点击，白居易由已拥有切为未拥有、按钮文字变「＋拥有」，面板重绘后按钮随鼠标离开隐藏；移开即隐藏。
+
+## 追加：每个关系群改为近似正方形网格（2026-12-29，用户：「排版不能用正方形这种样式吗？为什么非要都在同一排？」）
+
+- `.only-people` 由横向 flex-wrap 改为 CSS grid：渲染时按每组人数计算列数 `cols = Math.max(1, Math.ceil(Math.sqrt(总人数)))`，写进行内 `style="--only-cols:${cols}"`；CSS `.only-people{display:grid;grid-template-columns:repeat(var(--only-cols,4),52px);column-gap:6px;row-gap:8px;justify-content:start}`，块靠左排在组标题下方。
+  - 人数 → 列×行：7→3×3、8→3×3、3→2×2、2→2×1、6→3×2、16→4×4、44→7 列。
+- `drawOnlyLines()` 读取头像的实时 rect，网格换行后关系线自动按新位置重画（跨行斜线/竖线）。
+- 浏览器验证：应天府 12 组中 白居易(7) 3 列 3 行 8 条线、董其昌(7) 3×3 7 条线、王昭君(3) 2×2 2 条线、丽娘(2) 2 列 1 行 1 条线、同府独行(8) 3×3 无连线；svg 高度随块高更新（如 225px）；悬停操作按钮仍正常。

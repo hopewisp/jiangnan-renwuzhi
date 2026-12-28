@@ -565,7 +565,7 @@ function renderOnlyPanel() {
   const body = data.groups.length
     ? data.groups.map(g => `<div class="only-group">
         <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(data.city.color || '#8a7a5c')}"></i>${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
-        <div class="only-people">${g.people.map(p => {
+        <div class="only-people" style="--only-cols:${Math.max(1, Math.ceil(Math.sqrt(g.total)))}">${g.people.map(p => {
           const nd = NODES[p.name] || {};
           const isLived = state.lived.has(p.name);
           const isOwned = state.owned.has(p.name);
