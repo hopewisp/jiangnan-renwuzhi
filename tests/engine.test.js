@@ -895,42 +895,60 @@ test('有序规则可拖动排序：只调整有序规则的相对顺序，硬�
   assert.deepEqual(plain(app.orderedRuleIds()), ['history', 'quota', 'dev', 'balance', 'statue', 'specialty', 'relation']);
 });
 
-test('只看筛选小头像列表：按当前页地点分组，组合筛选取交集，全人物总卷不显示', () => {
+test('只看筛选面板：当前选中地点的关系群分组，全部人物 + 匹配者高亮标记', () => {
   const app = loadApp({ storage: {
     jnbj_lived_v1: JSON.stringify(['李煜', '小蛮']),
     jnbj_owned_v1: JSON.stringify(['李煜']),
     jnbj_stays_v1: JSON.stringify({ 钟馗: 'yingtian' }),
   } }).app;
-  app.state.onlyLived = true;
   // 全人物总卷不显示
+  app.state.onlyLived = true;
   assert.equal(app.onlyFilterData(), null);
   app.applyMode('eight');
+  app.state.cityId = 'yingtian';
+  const ytVol = app.CITY_BY_ID['yingtian'];
   const d1 = app.onlyFilterData();
+  assert.equal(d1.city.id, 'yingtian');
   assert.deepEqual(plain(d1.active), ['lived']);
-  const inPage = n => app.CITIES.some(c => app.cityStayInfo(c).currentNames.includes(n));
-  assert.equal(d1.total, ['李煜', '小蛮'].filter(inPage).length);
-  assert.equal(d1.global, 2);
-  const names = d1.groups.flatMap(g => g.names);
-  assert.equal(new Set(names).size, names.length);
-  // 组合筛选取交集：只看已入住 + 只看已拥有 → 只剩李煜
-  app.state.onlyOwned = true;
+  // 分组 = 应天府自己的关系群（按 section 顺序）+ 末尾暂住人物组
+  assert.deepEqual(plain(d1.groups.map(g => g.label)).slice(0, ytVol.sections.length), plain(ytVol.sections.map(s => s.label)));
+  // 每组列出全部人物；on = 是否已入住
+  const flat = d1.groups.flatMap(g => g.people);
+  assert.equal(flat.find(p => p.name === '李煜').on, true);
+  assert.equal(flat.find(p => p.name === '白居易').on, false);
+  assert.equal(d1.total, app.cityStayInfo(ytVol).currentNames.length);
+  assert.equal(d1.matched, 1); // 应天府里已入住的只有李煜（小蛮在绍兴）
+  // 暂住人物组：钟馗暂住应天（未标已入住 → off）
+  const stayGroup = d1.groups.find(g => g.label === '暂住人物');
+  assert.ok(stayGroup && stayGroup.people.some(p => p.name === '钟馗' && p.on === false));
+  // 切到苏州府：只展示苏州府的关系群
+  app.state.cityId = 'suzhou';
   const d2 = app.onlyFilterData();
-  assert.deepEqual(plain(d2.active), ['lived', 'owned']);
-  assert.deepEqual(plain(d2.groups.flatMap(g => g.names)), ['李煜']);
-  // 只看暂住：钟馗暂住应天 → 应天分组里有钟馗
+  assert.equal(d2.city.id, 'suzhou');
+  assert.deepEqual(plain(d2.groups.map(g => g.label)).slice(0, app.CITY_BY_ID['suzhou'].sections.length), plain(app.CITY_BY_ID['suzhou'].sections.map(s => s.label)));
+  // 只看已拥有：组内只有李煜 on
+  app.state.cityId = 'yingtian';
   app.state.onlyLived = false;
+  app.state.onlyOwned = true;
+  const d3 = app.onlyFilterData();
+  assert.deepEqual(plain(d3.groups.flatMap(g => g.people).filter(p => p.on).map(p => p.name)), ['李煜']);
+  // 只看暂住：应天府里只有暂住来的钟馗 on
   app.state.onlyOwned = false;
   app.state.onlyStay = true;
-  const d3 = app.onlyFilterData();
-  const yt = d3.groups.find(g => g.id === 'yingtian');
-  assert.ok(yt && yt.names.includes('钟馗'));
-  assert.equal(d3.total, 1);
-  // 其他地点页：暂住到龙宫的李煜出现在龙宫分组
-  app.applyMode('other');
   const d4 = app.onlyFilterData();
-  assert.equal(d4.total, 0);
-  app.state.stays['李煜'] = 'longgong';
+  assert.deepEqual(plain(d4.groups.flatMap(g => g.people).filter(p => p.on).map(p => p.name)), ['钟馗']);
+  // 其他地点页：龙宫默认没有居民 → 分组为空、人数 0
+  app.applyMode('other');
+  app.state.cityId = 'longgong';
+  app.state.onlyStay = false;
+  app.state.onlyOwned = true;
   const d5 = app.onlyFilterData();
-  assert.deepEqual(plain(d5.groups.map(g => g.id)), ['longgong']);
-  assert.deepEqual(plain(d5.groups[0].names), ['李煜']);
+  assert.equal(d5.city.id, 'longgong');
+  assert.equal(d5.total, 0);
+  assert.equal(d5.matched, 0);
+  // 李煜暂住龙宫后出现在龙宫的「暂住人物」组
+  app.state.stays['李煜'] = 'longgong';
+  const d6 = app.onlyFilterData();
+  assert.deepEqual(plain(d6.groups.map(g => g.label)), ['暂住人物']);
+  assert.deepEqual(plain(d6.groups[0].people), [{ name: '李煜', on: true }]);
 });

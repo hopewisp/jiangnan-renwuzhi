@@ -157,6 +157,7 @@ const state = {
   onlyOwned: false,
   onlyStay: false,
   onlyPanelOpen: false,
+  onlyPanelSeen: false,
   stays: {},
   showLabels: true,
   drawerStack: [],
@@ -514,7 +515,7 @@ function updateLivedCount() {
   const stayFilter = $('#stayFilter');
   if (stayFilter) stayFilter.classList.toggle('is-on', state.onlyStay);
 }
-/* ---------- 只看筛选：当前页小头像列表（展开/收起） ---------- */
+/* ---------- 只看筛选：当前地点关系群小头像面板（展开/收起） ---------- */
 // 当前开启的只看筛选（可同时开多个，取「同时满足」）
 function activeOnlyKeys() {
   const keys = [];
@@ -524,44 +525,55 @@ function activeOnlyKeys() {
   return keys;
 }
 const ONLY_KEY_LABEL = {lived: '只看已入住', owned: '只看已拥有', stay: '只看暂住'};
-// 八府分卷 / 其他地点页：按当前页的 8 / 6 个地点分组列出符合条件的人；全人物总卷不显示
+// 八府分卷 / 其他地点页：只取当前选中的地点，按该地点的关系群分组；每组列出全部人物并标记是否符合只看筛选
 function onlyFilterData() {
   const active = activeOnlyKeys();
   if (!active.length || !isCityMode(state.mode)) return null;
-  const matchCity = (name, cityId) => active.every(k =>
-    k === 'lived' ? state.lived.has(name) : k === 'owned' ? state.owned.has(name) : state.stays[name] === cityId);
-  const matchGlobal = name => active.every(k =>
-    k === 'lived' ? state.lived.has(name) : k === 'owned' ? state.owned.has(name) : !!state.stays[name]);
+  const city = CITY_BY_ID[state.cityId];
+  if (!city) return null;
+  const info = cityStayInfo(city);
+  const onOf = name => active.every(k =>
+    k === 'lived' ? state.lived.has(name) : k === 'owned' ? state.owned.has(name) : state.stays[name] === city.id);
   const groups = [];
-  let total = 0;
-  CITIES.forEach(city => {
-    const names = cityStayInfo(city).currentNames.filter(n => matchCity(n, city.id));
+  let matched = 0, total = 0;
+  const addGroup = (label, members) => {
+    const names = (members || []).filter(n => NODES[n] && !info.outSet.has(n));
     if (!names.length) return;
-    groups.push({ id: city.id, name: city.meta.name, color: city.meta.color, names });
-    total += names.length;
-  });
-  const global = Object.keys(NODES).filter(matchGlobal).length;
-  return { active, label: active.map(k => ONLY_KEY_LABEL[k]).join(' + '), groups, total, global };
+    const people = names.map(n => ({ name: n, on: onOf(n) }));
+    const onCount = people.filter(p => p.on).length;
+    matched += onCount;
+    total += people.length;
+    groups.push({ label, people, onCount, total: people.length });
+  };
+  (city.sections || []).forEach(sec => addGroup(sec.label, sec.members));
+  if (info.inNames.length) addGroup('暂住人物', info.inNames);
+  return {
+    active,
+    label: active.map(k => ONLY_KEY_LABEL[k]).join(' + '),
+    city: { id: city.id, name: city.meta.name, color: city.meta.color },
+    groups, matched, total,
+  };
 }
 function renderOnlyPanel() {
   const el = $('#onlyPanel');
   if (!el) return;
   const data = onlyFilterData();
-  if (!data) { el.hidden = true; el.innerHTML = ''; state.onlyPanelOpen = false; return; }
+  if (!data) { el.hidden = true; el.innerHTML = ''; state.onlyPanelOpen = false; state.onlyPanelSeen = false; return; }
+  // 开启只看筛选（或从全人物总卷切回城市页）时默认展开；手动收起后保持收起，直到全部筛选关闭后再开启
+  if (!state.onlyPanelSeen) { state.onlyPanelSeen = true; state.onlyPanelOpen = true; }
   const open = !!state.onlyPanelOpen;
-  const countText = data.total === data.global ? `共 ${data.total} 人` : `本页 ${data.total} 人 / 全部 ${data.global} 人`;
   const body = data.groups.length
     ? data.groups.map(g => `<div class="only-group">
-        <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(g.color || '#8a7a5c')}"></i>${esc(g.name)}<em>${g.names.length} 人</em></div>
-        <div class="only-people">${g.names.map(n => {
-          const nd = NODES[n] || {};
-          return `<button class="only-person" type="button" data-only-name="${esc(n)}" title="${esc(n)} · ${esc(g.name)}${nd.epithet ? ' · ' + esc(nd.epithet) : ''} · 点击查看人物详情"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(n)}" draggable="false"></span><span class="only-name">${esc(n)}</span></button>`;
+        <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(data.city.color || '#8a7a5c')}"></i>${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
+        <div class="only-people">${g.people.map(p => {
+          const nd = NODES[p.name] || {};
+          return `<button class="only-person${p.on ? ' is-on' : ' is-off'}" type="button" data-only-name="${esc(p.name)}" title="${esc(p.name)} · ${esc(g.label)}${nd.epithet ? ' · ' + esc(nd.epithet) : ''}${p.on ? ' · 符合当前只看筛选' : ''} · 点击查看人物详情"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(p.name)}" draggable="false"></span><span class="only-name">${esc(p.name)}</span></button>`;
         }).join('')}</div>
       </div>`).join('')
-    : '<p class="only-empty">本页暂时没有符合条件的居民</p>';
+    : '<p class="only-empty">本府暂无可展示的人物</p>';
   el.hidden = false;
   el.innerHTML = `<div class="only-panel-head">
-    <span class="only-panel-title">${esc(data.label)} · ${countText}</span>
+    <span class="only-panel-title">${esc(data.label)} · ${esc(data.city.name)} ${data.matched} / ${data.total} 人</span>
     <button class="only-panel-toggle" id="onlyPanelToggle" type="button" aria-expanded="${open}">${open ? '收起 ▴' : '展开 ▾'}</button>
   </div>
   <div class="only-panel-body"${open ? '' : ' hidden'}>${body}</div>`;
