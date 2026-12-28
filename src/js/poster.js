@@ -2330,7 +2330,14 @@ function buildRulesHTML() {
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
       <button type="button" class="rule-btn primary" id="rulesApplyBtn">按当前规则重排</button>
     </div>
-    <details class="rules-more"><summary>使用说明</summary><div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府，计入该府人数和配额名额。预设只填入规则勾选、顺序与已解锁州府，已填的上限 / 配额数值会保留（未勾选时不生效）；「恢复默认分配」才会清空已填数值并恢复默认。若一条规则都没勾就点「按当前规则重排」，会自动切回「默认分配」预设并勾选其规则（同时清空已填的上限 / 配额），重排后可以重新打开本面板查看当前勾选。</div></details>`;
+    <details class="rules-more"><summary>使用说明</summary><div class="rules-tip"><ul>
+        <li><b>必选</b>：规则 1「唯一归属」必选，其余规则按需勾选。</li>
+        <li><b>排序</b>：拖动右侧手柄调整优先级，越靠上越优先；点「按当前规则重排」后生效。</li>
+        <li><b>硬性条件</b>（勾选即生效，不受排序影响）：建筑限定、稀有建筑、已解锁州府、各府入住上限。</li>
+        <li><b>比较规则</b>：其余规则（含天赋配额）按当前顺序依次比较；暂住人物重排时固定在暂住地点，计入该府人数和配额名额。</li>
+        <li><b>预设</b>：只填入规则勾选、顺序与已解锁州府；已填的上限 / 配额数值保留（未勾选时不生效）；「恢复默认分配」才清空已填数值。</li>
+        <li><b>全部不勾</b>：点「按当前规则重排」会自动切回「默认分配」预设并勾选其规则（清空已填上限 / 配额）；重排后重新打开本面板即可查看当前勾选。</li>
+      </ul></div></details>`;
   box.appendChild(actions);
   return box.outerHTML;
 }
