@@ -767,3 +767,34 @@ test('全部规则取消勾选：只剩唯一归属，所有人按默认归属�
   assert.equal(asg2['钟馗'], 'yingtian');
   assert.equal(asg2['李煜'], app.BASE_CITY_OF['李煜']);
 });
+
+test('全部规则取消勾选时点「按当前规则重排」：自动切回默认分配预设并勾选其规则', () => {
+  const app = loadApp().app;
+  // 先模拟用户此前的草稿：全部取消勾选，且填过上限 / 配额（未勾选时不生效）
+  app.state.ruleOrder = ['unique','owned','unlocked','quota','building','dev','balance','statue','specialty','relation','history','caps'];
+  Object.keys(app.state.ruleChecked).forEach(k => { app.state.ruleChecked[k] = k === 'unique'; });
+  app.state.cityCaps = { yingtian: 50 };
+  app.state.quotas = { yingtian: { 制作: 3 } };
+  assert.equal(app.presetDraftName(), null);
+  assert.equal(app.ensureDefaultRuleset(), true);
+  // 勾选切回默认分配预设，预设可识别
+  assert.equal(app.presetDraftName(), 'default');
+  assert.equal(app.isCuratedRuleset(app.state.ruleOrder, app.state.ruleChecked), true);
+  const active = app.state.ruleOrder.filter(id => {
+    if (id === 'unique') return true;
+    if (id === 'building') return !!(app.state.ruleChecked.building || app.state.ruleChecked.rare || app.state.ruleChecked.toushi);
+    if (id === 'caps' || id === 'quota') return false;
+    return !!app.state.ruleChecked[id];
+  });
+  assert.deepEqual(plain(active), ['unique', 'building', 'statue', 'specialty', 'relation', 'history']);
+  // 已填但未生效的上限 / 配额数值清掉，避免默认预设里勾着的「各府入住上限」突然生效
+  assert.deepEqual(plain(app.state.cityCaps), {});
+  assert.deepEqual(plain(app.state.quotas), {});
+  assert.deepEqual(plain(app.state.unlockedCities), ['yingtian', 'suzhou']);
+  // 只要还勾着一条可选规则，就不自动改草稿
+  app.state.ruleChecked = Object.assign({}, app.state.ruleChecked, { owned: true });
+  app.state.cityCaps = { suzhou: 20 };
+  assert.equal(app.ensureDefaultRuleset(), false);
+  assert.equal(app.state.ruleChecked.owned, true);
+  assert.deepEqual(plain(app.state.cityCaps), { suzhou: 20 });
+});

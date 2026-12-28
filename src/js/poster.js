@@ -2067,7 +2067,22 @@ function capDraftDeficit() {
   const need = ownedOnly ? state.owned.size : Object.keys(NODES).length;
   return sum < need ? {sum, need, deficit: need - sum, ownedOnly} : null;
 }
+// 除必选的「唯一归属」外一条规则都没勾时，点「按当前规则重排」按「默认分配」预设处理：
+// 勾上默认精调规则、清掉已填的上限 / 配额数值（否则默认预设里勾着的「各府入住上限」会突然生效），
+// 让面板上的勾选与预设高亮和重排结果对得上
+function ensureDefaultRuleset() {
+  const optionalOn = ['owned','unlocked','quota','building','rare','toushi','dev','balance','statue','specialty','relation','history','caps']
+    .some(id => !!state.ruleChecked[id]);
+  if (optionalOn) return false;
+  state.ruleOrder = RULE_ORDER_DEFAULT.slice();
+  state.ruleChecked = Object.assign({}, RULE_CHECKED_DEFAULT);
+  state.unlockedCities = DEFAULT_UNLOCKED.slice();
+  state.cityCaps = {};
+  state.quotas = {};
+  return true;
+}
 function applyRuleset() {
+  const filledDefault = ensureDefaultRuleset();
   const deficitInfo = capDraftDeficit();
   if (deficitInfo) {
     updateCapWarn();
@@ -2111,7 +2126,7 @@ function applyRuleset() {
   saveView();
   renderModeNav(); renderTabs(); renderPoster();
   window.scrollTo({top: 0, behavior: 'smooth'});
-  toast(customEightVols ? '已按当前勾选与排序重排分卷' : '已显示默认精调分配');
+  toast(filledDefault ? '未勾选任何规则，已切回「默认分配」预设并重排' : (customEightVols ? '已按当前勾选与排序重排分卷' : '已显示默认精调分配'));
 }
 function resetRuleset() {
   state.ruleOrder = RULE_ORDER_DEFAULT.slice();
@@ -2315,7 +2330,7 @@ function buildRulesHTML() {
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
       <button type="button" class="rule-btn primary" id="rulesApplyBtn">按当前规则重排</button>
     </div>
-    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府，计入该府人数和配额名额。预设只填入规则勾选、顺序与已解锁州府，已填的上限 / 配额数值会保留（未勾选时不生效）；「恢复默认分配」才会清空已填数值并恢复默认。全部规则都不勾时只保留「唯一归属」：所有人按默认归属原地不动，暂住人物仍固定在暂住地点。</div>`;
+    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府，计入该府人数和配额名额。预设只填入规则勾选、顺序与已解锁州府，已填的上限 / 配额数值会保留（未勾选时不生效）；「恢复默认分配」才会清空已填数值并恢复默认。若一条规则都没勾就点「按当前规则重排」，会自动切回「默认分配」预设并勾选其规则（同时清空已填的上限 / 配额），重排后可以重新打开本面板查看当前勾选。</div>`;
   box.appendChild(actions);
   return box.outerHTML;
 }
