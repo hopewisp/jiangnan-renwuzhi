@@ -971,3 +971,33 @@ test('只看筛选面板悬停聚焦：只保留该人物与相关人物', () =>
   const solo = [...present].find(n => !app.EDGES.some(e => (e.a === n || e.b === n) && present.has(e.a === n ? e.b : e.a)));
   if (solo) assert.deepEqual(plain([...app.onlyRelatedNames(solo)]), [solo]);
 });
+
+test('建筑表补齐其他地点：六区域建筑与投食槽信息', () => {
+  const app = loadApp().app;
+  const f = app.buildingFilter;
+  f.cat = 'all'; f.op = 'any'; f.n = 2;
+  const countFor = city => { f.city = city; return app.filterBuildings().length; };
+  // 江宁县 21、白雪镇 24、棕影岛 12、龙宫 14、椰子岛 12 个 xlsx 建筑，再加各自的投食槽
+  assert.equal(countFor('江宁县'), 22);
+  assert.equal(countFor('白雪镇'), 25);
+  assert.equal(countFor('棕影岛'), 13);
+  assert.equal(countFor('龙宫'), 15);
+  assert.equal(countFor('椰子岛'), 13);
+  assert.equal(countFor('鸡鸣山'), 3);
+  f.city = '江宁县';
+  assert.match(app.buildingCountText(), /共 128 个建筑，当前显示 22 个/);
+  // 投食槽：8 州府 + 江宁县、白雪镇、棕影岛、龙宫、椰子岛（不含鸡鸣山）
+  const ts = app.BUILDINGS.find(b => b.name === '投食槽');
+  assert.deepEqual(plain(ts.cities), ['应天', '苏州', '杭州', '松江', '徽州', '扬州', '绍兴', '宁波', '江宁县', '白雪镇', '棕影岛', '龙宫', '椰子岛']);
+  // 其他例子：木炭店/家具铺/成衣店/寿材店 五处都有；竹林新增龙宫；海月池塘新增白雪镇
+  ['木炭店', '家具铺', '成衣店', '寿材店'].forEach(n => {
+    const row = app.BUILDINGS.find(b => b.name === n);
+    ['江宁县', '白雪镇', '棕影岛', '龙宫', '椰子岛'].forEach(c => assert.ok(row.cities.includes(c), `${n} 应含 ${c}`));
+  });
+  assert.ok(app.BUILDINGS.find(b => b.name === '竹林').cities.includes('龙宫'));
+  assert.ok(app.BUILDINGS.find(b => b.name === '海月池塘').cities.includes('白雪镇'));
+  // 总数与天赋标记不变
+  assert.equal(app.BUILDINGS.length, 128);
+  assert.equal(app.BUILDINGS.filter(b => b.talent).length, 57);
+  f.city = 'all';
+});

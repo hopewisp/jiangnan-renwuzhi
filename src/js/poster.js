@@ -1115,7 +1115,7 @@ function renderBuildingModal() {
   if (!body) return;
   body.innerHTML = `<div class="rules-box">
     <div class="rules-title">全部建筑可用州府</div>
-    <p class="rule-sub">全部建筑与可建造州府（来源：《江南百景图_建筑州府对照表》）；<b class="bt-mark">●</b> 表示有居民天赋点名、分配规则会用到的建筑；「场所」是游戏里的玩法地点和特殊场所（码头、商行、漕运、宅邸等），也参与天赋建筑限定。</p>
+    <p class="rule-sub">全部建筑与可建造州府（来源：《江南百景图_建筑州府对照表》《江南百景图_六区域建筑对照表》；六区域对照表补全了江宁县、白雪镇、棕影岛、龙宫、椰子岛的可用建筑（鸡鸣山沿用原表），其中这五处均有投食槽）；<b class="bt-mark">●</b> 表示有居民天赋点名、分配规则会用到的建筑；「场所」是游戏里的玩法地点和特殊场所（码头、商行、漕运、宅邸等），也参与天赋建筑限定。</p>
     <div class="bt-filters">${buildingFiltersHTML()}</div>
     <div class="bt-count">${buildingCountText()}</div>
     <table class="rule-table bt-table"><thead><tr><th>类别</th><th>建筑</th><th>可用州府</th><th>州府数</th></tr></thead><tbody>${buildingTableBodyHTML()}</tbody></table>
