@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="《江南百景图》江南人物志长卷海报：收入游戏当前版本 258 位居民，配官方立绘、谱系连线与关系考释；支持全人物总卷 / 八府分卷切换、入住与拥有标记、暂住州府、规则拖拽重排与关系名称开关。">
+<meta name="description" content="《江南百景图》江南人物志长卷海报：收入游戏当前版本 258 位居民，配官方立绘、谱系连线与关系考释；支持全人物总卷 / 八府分卷 / 其他地点切换、入住与拥有标记、暂住、规则重排、分卷总览与关系名称开关。">
 <title>江南百景图 · 江南人物志（长卷海报）</title>
 <link rel="stylesheet" href="src/styles/poster.css">
 </head>
@@ -13,28 +13,45 @@
     <div class="brand"><span class="seal">江南</span><span>江南人物志</span></div>
     <div class="mode-switch" id="modeNav" role="group" aria-label="视图模式切换"></div>
     <nav class="tabs" id="tabs" aria-label="分卷切换"></nav>
-    <div class="tools">
+    <div class="topbar-actions">
       <div class="search-box">
         <input id="searchInput" class="search-input" type="search" placeholder="搜索人物姓名" autocomplete="off" aria-label="搜索人物姓名">
         <div class="search-drop" id="searchDrop"></div>
       </div>
-      <span class="status-group lived-group">
-        <button class="pill-btn" id="livedFilter" type="button">只看已入住</button>
-        <span class="lived-count" id="livedCount">已入住 0 / 258</span>
-        <button class="status-clear" id="livedClearBtn" type="button" hidden title="清空全部入住标记（不影响已拥有与暂住）">清空</button>
-      </span>
-      <span class="status-group owned-group">
-        <button class="pill-btn" id="ownedFilter" type="button">只看已拥有</button>
-        <span class="lived-count" id="ownedCount">已拥有 0 / 258</span>
-      </span>
-      <span class="status-group stay-group">
-        <button class="pill-btn" id="stayFilter" type="button">只看暂住</button>
-        <span class="lived-count" id="stayCount">暂住 0 人</span>
-        <button class="status-clear" id="stayClearBtn" type="button" hidden title="清空全部暂住人物（不影响已入住与已拥有）">清空</button>
-      </span>
+      <button class="bar-btn" id="overviewOpenBtn" type="button" aria-haspopup="dialog" hidden title="查看各地点分配人数、天赋构成、配额缺口与入住 / 拥有 / 暂住">总览</button>
+      <div class="tools-wrap">
+        <button class="bar-btn" id="toolsBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="toolsPop">工具 <span class="caret" aria-hidden="true">▾</span></button>
+        <div class="tools-pop" id="toolsPop" role="region" aria-label="筛选与工具">
+          <div class="tools-pop-title">关系筛选</div>
+          <div class="tools-filters" id="toolsFilters"></div>
+          <div class="tools-sep"></div>
+          <div class="tools-links">
+            <button class="tools-link" id="buildingOpenBtn" type="button" aria-haspopup="dialog" title="查看全部建筑与可建造州府">建筑可用州府</button>
+            <button class="tools-link" id="dataOpenBtn" type="button" aria-haspopup="dialog" title="导出或导入本地保存的数据">导入 / 导出</button>
+          </div>
+          <p class="tools-hint">悬停人物高亮关系并显示名称 · 点击人物看生平 · 点击连线/关系胶囊看考释</p>
+        </div>
+      </div>
+      <button class="rules-open-btn" id="rulesOpenBtn" type="button" aria-haspopup="dialog" hidden>分配规则</button>
     </div>
   </div>
-  <div class="filters" id="filterRow"></div>
+  <div class="statusbar">
+    <span class="status-group lived-group">
+      <button class="pill-btn" id="livedFilter" type="button">只看已入住</button>
+      <span class="lived-count" id="livedCount">已入住 0 / 258</span>
+      <button class="status-clear" id="livedClearBtn" type="button" hidden title="清空全部入住标记（不影响已拥有与暂住）">清空</button>
+    </span>
+    <span class="status-group owned-group">
+      <button class="pill-btn" id="ownedFilter" type="button">只看已拥有</button>
+      <span class="lived-count" id="ownedCount">已拥有 0 / 258</span>
+    </span>
+    <span class="status-group stay-group">
+      <button class="pill-btn" id="stayFilter" type="button">只看暂住</button>
+      <span class="lived-count" id="stayCount">暂住 0 人</span>
+      <button class="status-clear" id="stayClearBtn" type="button" hidden title="清空全部暂住人物（不影响已入住与已拥有）">清空</button>
+    </span>
+    <span class="status-note" id="allocNote"></span>
+  </div>
 </header>
 <div class="page-shell">
   <main class="wrap">
@@ -44,7 +61,7 @@
   </main>
 </div>
 <div class="rules-mask" id="rulesMask"></div>
-<div class="rules-modal" id="rulesModal" role="dialog" aria-modal="true" aria-label="八府分卷分配规则">
+<div class="rules-modal" id="rulesModal" role="dialog" aria-modal="true" aria-label="分卷分配规则">
   <button class="rules-close" id="rulesClose" type="button" aria-label="关闭分配规则">✕</button>
   <div id="rulesBody"></div>
 </div>
@@ -57,6 +74,11 @@
 <div class="rules-modal building-modal" id="buildingModal" role="dialog" aria-modal="true" aria-label="全部建筑可用州府">
   <button class="rules-close" id="buildingClose" type="button" aria-label="关闭建筑可用州府">✕</button>
   <div id="buildingBody"></div>
+</div>
+<div class="rules-mask" id="overviewMask"></div>
+<div class="rules-modal overview-modal" id="overviewModal" role="dialog" aria-modal="true" aria-label="分卷总览">
+  <button class="rules-close" id="overviewClose" type="button" aria-label="关闭分卷总览">✕</button>
+  <div id="overviewBody"></div>
 </div>
 <div class="rules-mask confirm-mask" id="confirmMask"></div>
 <div class="rules-modal confirm-modal" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">

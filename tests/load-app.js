@@ -21,9 +21,10 @@ const API = [
   'normalizeImportedRuleset', 'rebuildAppliedVolumes', 'saveRuleset', 'resetRulesDraft', 'figureHTML', 'clearLived', 'clearStays',
   'confirmDialog', 'closeConfirm', 'BUILDINGS', 'filterBuildings', 'buildingFiltersHTML', 'buildingCountText', 'buildingTableBodyHTML',
   'talentLines', 'splitTalentCondition',
+  'MODES', 'MODE_BY_ID', 'ALL_CITY_BY_ID', 'isCityMode', 'viewModeFor', 'applyMode', 'cityStayInfo', 'overviewData',
 ];
 // 顶层 let / const 变量用 getter 取实时值
-const GETTERS = ['customEightVols', 'RULES_HTML', 'CITY_OF', 'buildingFilter'];
+const GETTERS = ['customEightVols', 'RULES_HTML', 'CITY_OF', 'CITIES', 'CITY_BY_ID', 'buildingFilter'];
 
 function stubElement() {
   return {

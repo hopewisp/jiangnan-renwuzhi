@@ -26,7 +26,14 @@ const NODES = DATA.nodes;
 const LORE = window.LORE || {};
 const EDGES = DATA.edges;
 const EDGE_BY_ID = Object.fromEntries(EDGES.map(e => [e.id, e]));
-let CITIES = MODE_BY_ID.eight ? MODE_BY_ID.eight.volumes : MODES[0].volumes;
+// 城市页：八府分卷（8 个州府）+ 其他地点（6 个地点），规则、配额、上限、暂住统一覆盖这两页的 14 个地点
+const BASE_CITY_VOLS = [].concat(
+  (MODE_BY_ID.eight && MODE_BY_ID.eight.volumes) || [],
+  (MODE_BY_ID.other && MODE_BY_ID.other.volumes) || []
+);
+const OTHER_CITY_IDS = new Set(((MODE_BY_ID.other && MODE_BY_ID.other.volumes) || []).map(c => c.id));
+function isCityMode(modeId) { return modeId === 'eight' || modeId === 'other'; }
+let CITIES = BASE_CITY_VOLS.length ? BASE_CITY_VOLS : MODES[0].volumes;
 let CITY_BY_ID = Object.fromEntries(CITIES.map(c => [c.id, c]));
 let CITY_OF = {};
 const NODE_EDGES = {};
@@ -74,11 +81,19 @@ function isRuleEnabled(checked, id) {
   return !!checked[id];
 }
 const RULESET_KEY = 'jnbj_ruleset_v1';
-const BASE_EIGHT_VOLS = (MODE_BY_ID.eight && MODE_BY_ID.eight.volumes) || [];
+const BASE_EIGHT_VOLS = BASE_CITY_VOLS;
 const EIGHT_CITY_IDS = BASE_EIGHT_VOLS.map(c => c.id);
 const RULE_CITY_SHORT = Object.fromEntries(BASE_EIGHT_VOLS.map(c => [c.id, c.meta.short]));
+const ALL_CITY_BY_ID = Object.fromEntries(BASE_EIGHT_VOLS.map(c => [c.id, c]));
 const BASE_CITY_OF = {};
 BASE_EIGHT_VOLS.forEach(c => c.figures.forEach(f => { BASE_CITY_OF[f.name] = c.id; }));
+// 旧本地存档里八府分卷可能停在其他地点：按 cityId 归到所属页面
+function viewModeFor(modeId, cityId) {
+  if (!MODE_BY_ID[modeId]) return 'all';
+  if (modeId === 'eight' && cityId && OTHER_CITY_IDS.has(cityId)) return 'other';
+  if (modeId === 'other' && cityId && !OTHER_CITY_IDS.has(cityId) && EIGHT_CITY_IDS.includes(cityId)) return 'eight';
+  return modeId;
+}
 let customEightVols = null;
 const TYPE_LABEL = {history:'史实', legend:'传说·文学', game:'游戏改编', theme:'文脉并置'};
 const NODE_TYPE_LABEL = {history:'史实人物', legend:'传说·文学', adapted:'史实·游戏改编', original:'游戏原创/设定'};
@@ -103,6 +118,7 @@ const state = {
   rulesOpen: false,
   dataOpen: false,
   buildingOpen: false,
+  overviewOpen: false,
   owned: new Set(),
   onlyOwned: false,
   onlyStay: false,
@@ -131,7 +147,7 @@ try {
 } catch (e) {}
 try {
   const raw = JSON.parse(localStorage.getItem(STAYS_KEY) || '{}');
-  const validIds = new Set((MODE_BY_ID.eight ? MODE_BY_ID.eight.volumes : []).map(c => c.id));
+  const validIds = new Set(EIGHT_CITY_IDS);
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     Object.keys(raw).forEach(n => { if (NODES[n] && validIds.has(raw[n])) state.stays[n] = raw[n]; });
   }
@@ -290,20 +306,20 @@ function saveStays() {
   try { localStorage.setItem(STAYS_KEY, JSON.stringify(state.stays)); } catch (e) {}
 }
 function stayCityOf(name) {
-  return state.mode === 'eight' ? (state.stays[name] || null) : null;
+  return isCityMode(state.mode) ? (state.stays[name] || null) : null;
 }
 function effCityId(name) {
-  return state.mode === 'eight' ? (state.stays[name] || CITY_OF[name]) : CITY_OF[name];
+  return isCityMode(state.mode) ? (state.stays[name] || CITY_OF[name]) : CITY_OF[name];
 }
 function cityLabelFor(name) {
-  const orig = CITY_BY_ID[CITY_OF[name]];
+  const orig = ALL_CITY_BY_ID[CITY_OF[name]];
   const sid = stayCityOf(name);
-  const stay = sid ? CITY_BY_ID[sid] : null;
+  const stay = sid ? ALL_CITY_BY_ID[sid] : null;
   if (stay) return `暂住${stay.meta.name}（原${orig ? orig.meta.name : ''}）`;
   return orig ? orig.meta.name : '';
 }
 function ownedOnlyDisplay() {
-  return !!(state.mode === 'eight' && state.rulesApplied && state.appliedChecked && state.appliedChecked.owned && customEightVols);
+  return !!(isCityMode(state.mode) && state.rulesApplied && state.appliedChecked && state.appliedChecked.owned && customEightVols);
 }
 function rebuildAppliedVolumes() {
   if (!(state.rulesApplied && state.appliedOrder && state.appliedChecked)) { customEightVols = null; return false; }
@@ -324,7 +340,7 @@ function rebuildAppliedVolumes() {
   return true;
 }
 function cityStayInfo(city) {
-  if (state.mode !== 'eight') return {outSet: new Set(), inNames: [], currentNames: city.figures.map(f => f.name)};
+  if (!isCityMode(state.mode)) return {outSet: new Set(), inNames: [], currentNames: city.figures.map(f => f.name)};
   const ownedOnly = ownedOnlyDisplay();
   const baseNames = city.figures.map(f => f.name);
   const outSet = new Set(baseNames.filter(n => state.stays[n] && state.stays[n] !== city.id));
@@ -351,15 +367,20 @@ function toast(msg) {
 function applyMode(modeId) {
   const m = MODE_BY_ID[modeId] || MODES[0];
   state.mode = m.id;
-  CITIES = (m.id === 'eight' && customEightVols) ? customEightVols : m.volumes;
+  CITIES = (isCityMode(m.id) && customEightVols)
+    ? m.volumes.map(base => customEightVols.find(v => v.id === base.id) || base)
+    : m.volumes;
   CITY_BY_ID = Object.fromEntries(CITIES.map(c => [c.id, c]));
+  // CITY_OF 始终按全部 14 个地点（应用自定义分配时为重排结果），跨页暂住与跨府关系都靠它
   CITY_OF = {};
-  CITIES.forEach(c => c.figures.forEach(f => { CITY_OF[f.name] = c.id; }));
+  const alloc = isCityMode(m.id) ? (customEightVols || BASE_EIGHT_VOLS) : CITIES;
+  alloc.forEach(c => c.figures.forEach(f => { CITY_OF[f.name] = c.id; }));
 }
 function switchMode(modeId) {
   applyMode(modeId);
   state.cityId = CITIES[0].id;
   state.rulesOpen = false;
+  closeToolsPop();
   saveView();
   renderModeNav(); renderTabs(); renderPoster();
   closeDrawer();
@@ -373,6 +394,19 @@ function renderModeNav() {
 function renderTabs() {
   $('#tabs').innerHTML = CITIES.map((c, i) => `<button class="tab${c.id === state.cityId ? ' is-active' : ''}" type="button" data-city="${c.id}">${esc(c.meta.name)}</button>`).join('');
 }
+function closeToolsPop() {
+  const pop = $('#toolsPop'), btn = $('#toolsBtn');
+  if (pop) pop.classList.remove('is-open');
+  if (btn) { btn.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); }
+}
+function toggleToolsPop() {
+  const pop = $('#toolsPop'), btn = $('#toolsBtn');
+  if (!pop || !btn) return;
+  const open = !pop.classList.contains('is-open');
+  pop.classList.toggle('is-open', open);
+  btn.classList.toggle('is-open', open);
+  btn.setAttribute('aria-expanded', String(open));
+}
 function renderFilters() {
   const city = CITY_BY_ID[state.cityId];
   const cityNames = new Set(cityStayInfo(city).currentNames);
@@ -382,9 +416,22 @@ function renderFilters() {
     if (ownedOnly && !(state.owned.has(e.a) && state.owned.has(e.b))) return;
     if (cityNames.has(e.a) || cityNames.has(e.b)) counts[e.type]++;
   });
-  $('#filterRow').innerHTML = `<span class="filter-label">关系筛选</span>` + TYPE_ORDER.map(t =>
+  const filtersEl = $('#toolsFilters');
+  if (filtersEl) filtersEl.innerHTML = TYPE_ORDER.map(t =>
     `<button class="chip-btn${state.hidden.has(t) ? ' is-off' : ''}" type="button" data-type="${t}" aria-pressed="${!state.hidden.has(t)}"><span class="line-sample edge-${t}"></span>${TYPE_LABEL[t]}<span>${counts[t]}</span></button>`
-  ).join('') + `<button class="label-toggle${state.showLabels ? ' is-on' : ''}" id="labelToggle" type="button" aria-pressed="${state.showLabels}" title="切换是否显示连线上的关系名称（默认显示）">关系名称</button>` + `<span class="filter-hint">悬停人物高亮关系并显示名称 · 点击人物看生平 · 点击连线/关系胶囊看考释</span>` + `<button class="rules-open-btn data-open-btn" id="buildingOpenBtn" type="button" aria-haspopup="dialog" title="查看全部建筑与可建造州府">建筑可用州府</button>` + `<button class="rules-open-btn data-open-btn" id="dataOpenBtn" type="button" aria-haspopup="dialog" title="导出或导入本地保存的数据">导入 / 导出</button>` + (state.mode === 'eight' ? `<button class="rules-open-btn${customEightVols ? ' is-custom' : ''}" id="rulesOpenBtn" type="button" aria-haspopup="dialog">八府分卷 · 分配规则${customEightVols ? ' · 自定义' : ''}</button>` : '');
+  ).join('') + `<button class="label-toggle${state.showLabels ? ' is-on' : ''}" id="labelToggle" type="button" aria-pressed="${state.showLabels}" title="切换是否显示连线上的关系名称（默认显示）">关系名称</button>`;
+  const cityPage = isCityMode(state.mode);
+  const rulesBtn = $('#rulesOpenBtn');
+  if (rulesBtn) {
+    rulesBtn.hidden = !cityPage;
+    rulesBtn.classList.toggle('is-custom', !!customEightVols);
+    rulesBtn.textContent = `分配规则${customEightVols ? ' · 自定义' : ''}`;
+    rulesBtn.title = customEightVols ? '当前已按规则重排：点击查看或调整分配规则' : '点击设置分配规则并按规则重排 14 个地点';
+  }
+  const ovBtn = $('#overviewOpenBtn');
+  if (ovBtn) ovBtn.hidden = !cityPage;
+  const note = $('#allocNote');
+  if (note) note.textContent = cityPage ? `分配方案：${customEightVols ? '自定义重排' : '默认精调'} · 覆盖 14 个地点` : '';
 }
 function updateLivedCount() {
   const total = Object.keys(NODES).length;
@@ -458,7 +505,7 @@ function chipHTML(chip, lived) {
   if (chip.cross && e) {
     const aCity = effCityId(e.a), bCity = effCityId(e.b);
     const otherId = aCity === state.cityId ? bCity : aCity;
-    const oc = CITY_BY_ID[otherId];
+    const oc = ALL_CITY_BY_ID[otherId];
     crossTag = `<em class="chip-cross">跨府${oc ? ' · ' + esc(oc.meta.short || oc.meta.name) : ''}</em>`;
   }
   return `<button class="chip edge-${chip.type}${both ? ' is-lived-edge' : ''}${bothOwned ? ' is-owned-edge' : ''}" type="button" data-type="${chip.type}" data-edge-id="${chip.edgeId}" title="${esc(chip.note || '')}">
@@ -755,7 +802,7 @@ function renderParentSecHTML(city, sec, si) {
 function updateRulesModal() {
   const mask = $('#rulesMask'), modal = $('#rulesModal');
   if (!mask || !modal) return;
-  const open = state.mode === 'eight' && state.rulesOpen;
+  const open = isCityMode(state.mode) && state.rulesOpen;
   mask.classList.toggle('is-open', open);
   modal.classList.toggle('is-open', open);
   document.body.classList.toggle('rules-open', open);
@@ -817,6 +864,108 @@ function renderBuildingModal() {
     <table class="rule-table bt-table"><thead><tr><th>类别</th><th>建筑</th><th>可用州府</th><th>州府数</th></tr></thead><tbody>${buildingTableBodyHTML()}</tbody></table>
   </div>`;
   updateBuildingModal();
+}
+
+/* ---------- 分卷总览 ---------- */
+// 当前分配下 14 个地点的汇总：人数、天赋构成、配额缺口、已入住 / 已拥有 / 暂住
+function overviewData() {
+  const alloc = customEightVols || BASE_EIGHT_VOLS;
+  const volById = Object.fromEntries(alloc.map(v => [v.id, v]));
+  const effQuotas = effectiveQuotas(state.quotas, state.ruleChecked);
+  const underByCity = {};
+  quotaIssues(effQuotas, alloc).under.forEach(x => {
+    (underByCity[x.cid] = underByCity[x.cid] || []).push(x);
+  });
+  const stayTargets = {};
+  Object.keys(state.stays).forEach(n => {
+    if (!NODES[n]) return;
+    const cid = state.stays[n];
+    stayTargets[cid] = (stayTargets[cid] || 0) + 1;
+  });
+  const totals = {count: 0, lived: 0, owned: 0, stays: Object.keys(state.stays).filter(n => NODES[n]).length};
+  const groups = [];
+  [['eight', '八府分卷'], ['other', '其他地点']].forEach(([modeId, label]) => {
+    const m = MODE_BY_ID[modeId];
+    const rows = m.volumes.map(base => {
+      const vol = volById[base.id] || base;
+      const names = vol.figures.map(f => f.name);
+      const cats = {};
+      STAT_ATTRS.forEach(([k]) => { cats[k] = 0; });
+      names.forEach(n => (NODES[n].cats || []).forEach(c => { if (cats[c] != null) cats[c]++; }));
+      const lived = names.filter(n => state.lived.has(n)).length;
+      const owned = names.filter(n => state.owned.has(n)).length;
+      totals.count += names.length;
+      totals.lived += lived;
+      totals.owned += owned;
+      return {
+        id: base.id, name: base.meta.name, short: base.meta.short, color: base.meta.color,
+        count: names.length, cats, under: underByCity[base.id] || [],
+        lived, owned, stays: stayTargets[base.id] || 0,
+      };
+    });
+    groups.push({ modeId, label, rows });
+  });
+  return { groups, totals, custom: !!customEightVols };
+}
+function updateOverviewModal() {
+  const mask = $('#overviewMask'), modal = $('#overviewModal');
+  if (!mask || !modal) return;
+  mask.classList.toggle('is-open', !!state.overviewOpen);
+  modal.classList.toggle('is-open', !!state.overviewOpen);
+}
+function closeOverviewModal() {
+  if (!state.overviewOpen) return;
+  state.overviewOpen = false;
+  updateOverviewModal();
+}
+function gotoOverviewCity(modeId, cityId) {
+  closeOverviewModal();
+  if (!MODE_BY_ID[modeId] || !isCityMode(modeId)) return;
+  if (state.mode !== modeId) {
+    applyMode(modeId);
+    state.cityId = CITY_BY_ID[cityId] ? cityId : CITIES[0].id;
+    state.rulesOpen = false;
+    saveView();
+    renderModeNav(); renderTabs(); renderPoster();
+    closeDrawer();
+  } else {
+    state.cityId = CITY_BY_ID[cityId] ? cityId : CITIES[0].id;
+    saveView();
+    renderTabs(); renderPoster();
+    closeDrawer();
+  }
+  window.scrollTo({top: 0, behavior: 'smooth'});
+}
+function renderOverviewModal() {
+  const body = $('#overviewBody');
+  if (!body) return;
+  const data = overviewData();
+  const catLabels = STAT_ATTRS.map(([, label]) => label);
+  const t = data.totals;
+  const groupsHtml = data.groups.map(g => `
+    <tr class="ov-group"><td colspan="${catLabels.length + 6}">${esc(g.label)} · ${g.rows.length} 处</td></tr>
+    ${g.rows.map(r => `<tr class="ov-row" data-ov-mode="${g.modeId}" data-ov-city="${r.id}" tabindex="0" title="点击查看${esc(r.name)}">
+      <td class="ov-city"><i class="ov-dot" style="--dot:${esc(r.color || '#8a7a5c')}"></i>${esc(r.name)}</td>
+      <td class="num">${r.count}</td>
+      ${STAT_ATTRS.map(([k]) => { const n = r.cats[k]; return `<td class="num${n ? '' : ' is-zero'}">${n}</td>`; }).join('')}
+      <td class="ov-under">${r.under.length ? r.under.map(x => `${esc(x.label)} ${x.actual}/${x.n}`).join('、') : '<span class="ov-ok">—</span>'}</td>
+      <td class="num">${r.lived}</td>
+      <td class="num">${r.owned}</td>
+      <td class="num">${r.stays}</td>
+    </tr>`).join('')}
+  `).join('');
+  body.innerHTML = `<div class="rules-box ov-box">
+    <div class="rules-title">分卷总览</div>
+    <p class="rule-sub">当前分配：${data.custom ? '已按规则重排（自定义）' : '默认精调'}；覆盖 8 个州府与 6 处其他地点。天赋构成按天赋描述对应的工作领域归类，兼项各计一次；配额缺口按当前生效的天赋配额对比当前分配结果。<b>点击任意一行</b>跳到该地点查看。</p>
+    <div class="ov-summary">共 <b>${t.count}</b> 位居民 · 已入住 <b>${t.lived}</b> · 已拥有 <b>${t.owned}</b> · 暂住 <b>${t.stays}</b></div>
+    <div class="ov-scroll">
+      <table class="rule-table ov-table">
+        <thead><tr><th>地点</th><th class="num">人数</th>${catLabels.map(l => `<th class="num">${l}</th>`).join('')}<th>配额缺口</th><th class="num">已入住</th><th class="num">已拥有</th><th class="num">暂住</th></tr></thead>
+        <tbody>${groupsHtml}</tbody>
+      </table>
+    </div>
+  </div>`;
+  updateOverviewModal();
 }
 
 /* ---------- 确认框（与页面同一套样式，代替浏览器原生弹框） ---------- */
@@ -1022,9 +1171,11 @@ function applyImportedData(imp) {
   if (imp.showLabels !== undefined) state.showLabels = imp.showLabels;
   saveLived(); saveOwned(); saveStays(); saveRuleset(); saveShowLabels();
   rebuildAppliedVolumes();
-  const targetMode = (imp.view && imp.view.mode && MODE_BY_ID[imp.view.mode]) ? imp.view.mode : state.mode;
+  const rawView = imp.view || {};
+  const savedCity = rawView.cityId && ALL_CITY_BY_ID[rawView.cityId] ? rawView.cityId : null;
+  const targetMode = viewModeFor((rawView.mode && MODE_BY_ID[rawView.mode]) ? rawView.mode : state.mode, savedCity);
   applyMode(targetMode);
-  state.cityId = (imp.view && imp.view.cityId && CITY_BY_ID[imp.view.cityId]) ? imp.view.cityId : (CITY_BY_ID[state.cityId] ? state.cityId : CITIES[0].id);
+  state.cityId = (savedCity && CITY_BY_ID[savedCity]) ? savedCity : (CITY_BY_ID[state.cityId] ? state.cityId : CITIES[0].id);
   saveView();
   closeDrawer(); closeRules();
   renderModeNav(); renderTabs(); renderPoster(); updateLivedCount();
@@ -1051,7 +1202,7 @@ async function handleDataFileChange(ev) {
 }
 
 let RULES_HTML = `<div class="rules-box">
-    <div class="rules-title">八府分卷 · 分配规则</div>
+    <div class="rules-title">分卷 · 分配规则</div>
     <ol class="rules-list">
       <li data-rule="unique"><i>1</i><b>唯一归属</b>：每人只归一处州府；独处人物归入「同府独行」。</li>
       <li data-rule="owned"><i>2</i><b>仅按已拥有分配</b>：只分配并展示已拥有角色；未拥有角色不显示，也不参与关系牵引。</li>
@@ -1937,12 +2088,12 @@ function applyRuleset() {
   customEightVols = nextCustom;
   closeRules();
   closeDrawer();
-  applyMode('eight');
+  applyMode(isCityMode(state.mode) ? state.mode : 'eight');
   if (!CITY_BY_ID[state.cityId]) state.cityId = CITIES[0].id;
   saveView();
   renderModeNav(); renderTabs(); renderPoster();
   window.scrollTo({top: 0, behavior: 'smooth'});
-  toast(customEightVols ? '已按当前勾选与排序重排八府分卷' : '已显示默认精调分配');
+  toast(customEightVols ? '已按当前勾选与排序重排分卷' : '已显示默认精调分配');
 }
 function resetRuleset() {
   state.ruleOrder = RULE_ORDER_DEFAULT.slice();
@@ -1960,7 +2111,7 @@ function resetRuleset() {
   saveRuleset();
   closeRules();
   closeDrawer();
-  applyMode('eight');
+  applyMode(isCityMode(state.mode) ? state.mode : 'eight');
   if (!CITY_BY_ID[state.cityId]) state.cityId = CITIES[0].id;
   saveView();
   renderModeNav(); renderTabs(); renderPoster();
@@ -2213,7 +2364,7 @@ function syncRuleGroupMaster() {
 function renderRules() {
   const body = $('#rulesBody');
   if (!body) return;
-  if (state.mode !== 'eight') {
+  if (!isCityMode(state.mode)) {
     body.innerHTML = '';
     state.rulesOpen = false;
   } else {
@@ -2229,7 +2380,7 @@ function renderStaySectionHTML(city, inNames) {
     const n = NODES[name];
     if (!n) return '';
     const lv = state.lived.has(name), ow = state.owned.has(name);
-    const orig = CITY_BY_ID[CITY_OF[name]];
+    const orig = ALL_CITY_BY_ID[CITY_OF[name]];
     const ownedOnly = ownedOnlyDisplay();
     const rels = EDGES.filter(e => e.a === name || e.b === name)
       .filter(e => !ownedOnly || (state.owned.has(e.a) && state.owned.has(e.b)))
@@ -2265,7 +2416,7 @@ function renderStaySectionHTML(city, inNames) {
 
 function renderPoster() {
   const city = CITY_BY_ID[state.cityId];
-  const isEight = state.mode === 'eight';
+  const isEight = isCityMode(state.mode);
   const stayInfo = cityStayInfo(city);
   const outSet = stayInfo.outSet, inNames = stayInfo.inNames, currentNames = stayInfo.currentNames;
   const inSet = new Set(inNames);
@@ -2341,10 +2492,10 @@ function renderPoster() {
     </section>`;
   });
 
-  const footScope = state.mode === 'eight' ? '条关联关系（含跨府）' : '条关联关系（全部同卷）';
+  const footScope = isCityMode(state.mode) ? '条关联关系（含跨府）' : '条关联关系（全部同卷）';
   const stayFoot = stayParts.length ? `（${stayParts.join('、')}）` : '';
   html += `<div class="poster-foot">
-      <div>本卷共 ${total} 位居民${stayFoot} · ${city.stats.edges} ${footScope}；其中 ${livedN} 位已入住、${ownedN} 位已拥有。${state.mode === 'eight' ? '跨府关系见「其他关系」标签与人物详情。' : '本卷内所有关系均可直接查看。'}</div>
+      <div>本卷共 ${total} 位居民${stayFoot} · ${city.stats.edges} ${footScope}；其中 ${livedN} 位已入住、${ownedN} 位已拥有。${isCityMode(state.mode) ? '跨府关系见「其他关系」标签与人物详情。' : '本卷内所有关系均可直接查看。'}</div>
       <div>人物立绘来自《江南百景图》官方角色图鉴；关系线仅采用可考的史实/传说关系与游戏内人物关系（文脉并置不属于人物关系，不画线），不作强行连线。</div>
     </div>`;
 
@@ -2495,9 +2646,9 @@ function renderDrawer() {
     const name = state.drawer.name, n = NODES[name];
     const lived = state.lived.has(name);
     const rels = nodeRelations(name);
-    const city = CITY_BY_ID[CITY_OF[name]];
+    const city = ALL_CITY_BY_ID[CITY_OF[name]];
     const stayId = stayCityOf(name);
-    const stayCity = stayId ? CITY_BY_ID[stayId] : null;
+    const stayCity = stayId ? ALL_CITY_BY_ID[stayId] : null;
     d.innerHTML = `<button class="drawer-close" type="button" data-close-drawer>✕</button>${backHtml}
       <div class="drawer-head">
         <img src="${esc(imgSrc(n))}" alt="${esc(name)}">
@@ -2516,7 +2667,7 @@ function renderDrawer() {
       </div>
       <button class="drawer-lived${lived ? ' is-lived' : ''}" type="button" data-lived="${esc(name)}">${lived ? '✓ 已入住本版图（点击取消）' : '＋ 标记为已入住'}</button>
       <button class="drawer-owned${state.owned.has(name) ? ' is-owned' : ''}" type="button" data-owned="${esc(name)}">${state.owned.has(name) ? '✓ 已拥有（点击取消）' : '＋ 标记为已拥有'}</button>
-      ${state.mode === 'eight' && city ? `<div class="drawer-stay">
+      ${isCityMode(state.mode) && city ? `<div class="drawer-stay">
         <div class="drawer-stay-head"><b>暂住州府</b><span>${stayCity ? `当前暂住 ${esc(stayCity.meta.name)}（原属 ${esc(city.meta.name)}）` : '按规则重排时固定在此府，计入该府人数和配额名额'}</span></div>
         <div class="stay-select" data-stay-dropdown="${esc(name)}">
           <button type="button" class="stay-select-btn" data-stay-toggle="${esc(name)}" aria-haspopup="listbox" aria-expanded="false">
@@ -2525,7 +2676,7 @@ function renderDrawer() {
           </button>
           <div class="stay-select-menu" role="listbox" aria-label="暂住州府">
             <button type="button" class="stay-option${!stayId ? ' is-selected' : ''}" role="option" aria-selected="${!stayId}" data-stay-option="${esc(name)}" data-stay-value="">不暂住（原府：${esc(city.meta.name)}）</button>
-            ${CITIES.filter(c => c.id !== city.id).map(c => `<button type="button" class="stay-option${stayId === c.id ? ' is-selected' : ''}" role="option" aria-selected="${stayId === c.id}" data-stay-option="${esc(name)}" data-stay-value="${esc(c.id)}">暂住 ${esc(c.meta.name)}</button>`).join('')}
+            ${BASE_EIGHT_VOLS.filter(c => c.id !== city.id).map(c => `<button type="button" class="stay-option${stayId === c.id ? ' is-selected' : ''}" role="option" aria-selected="${stayId === c.id}" data-stay-option="${esc(name)}" data-stay-value="${esc(c.id)}">暂住 ${esc(c.meta.name)}</button>`).join('')}
           </div>
         </div>
       </div>` : ''}
@@ -2537,7 +2688,7 @@ function renderDrawer() {
         ${rels.map(e => {
           const other = e.a === name ? e.b : e.a;
           const o = NODES[other];
-          const isCross = state.mode === 'eight' ? (effCityId(other) !== effCityId(name)) : !!e.cross;
+          const isCross = isCityMode(state.mode) ? (effCityId(other) !== effCityId(name)) : !!e.cross;
           return `<div class="rel-row">
             <button class="rel-row-main" type="button" data-goto-node="${esc(other)}">
               <img src="${esc(imgSrc(o))}" alt="${esc(other)}">
@@ -2697,7 +2848,7 @@ async function confirmClearStays() {
   const ok = await confirmDialog({
     title: '清空暂住',
     message: `将清空 ${stays} 人的暂住记录。`,
-    notes: ['已入住标记与已拥有不受影响。'].concat(state.rulesApplied && customEightVols ? ['暂住清空后，八府分卷会立即按已应用的规则重新排布。'] : []),
+    notes: ['已入住标记与已拥有不受影响。'].concat(state.rulesApplied && customEightVols ? ['暂住清空后，分卷会立即按已应用的规则重新排布。'] : []),
     okText: '清空',
   });
   if (!ok) return;
@@ -2711,7 +2862,7 @@ async function confirmClearStays() {
 
 function toggleOwned(name) {
   const wasOwned = state.owned.has(name);
-  const liveOwnedOnly = !!(state.rulesApplied && state.appliedChecked && state.appliedChecked.owned && customEightVols && state.mode === 'eight');
+  const liveOwnedOnly = !!(state.rulesApplied && state.appliedChecked && state.appliedChecked.owned && customEightVols && isCityMode(state.mode));
   if (wasOwned) state.owned.delete(name); else state.owned.add(name);
   saveOwned();
   if (liveOwnedOnly) {
@@ -2729,7 +2880,7 @@ function toggleOwned(name) {
 }
 
 function setStay(name, destId) {
-  if (!NODES[name] || state.mode !== 'eight') return;
+  if (!NODES[name] || !isCityMode(state.mode)) return;
   const origId = CITY_OF[name];
   if (!destId || destId === origId) delete state.stays[name];
   else state.stays[name] = destId;
@@ -2737,7 +2888,7 @@ function setStay(name, destId) {
   // 规则已应用且显示的是自定义分卷时，暂住是重排的输入：立即重排，让其余名额重新补齐
   if (state.rulesApplied && customEightVols) {
     rebuildAppliedVolumes();
-    applyMode('eight');
+    applyMode(state.mode);
     if (!CITY_BY_ID[state.cityId]) state.cityId = CITIES[0].id;
     saveView();
     renderTabs();
@@ -2746,11 +2897,14 @@ function setStay(name, destId) {
   renderPoster();
   window.scrollTo(0, scrollY);
   if (state.drawer && state.drawer.kind === 'node') renderDrawer();
-  const dest = destId ? CITY_BY_ID[destId] : null;
+  const dest = destId ? ALL_CITY_BY_ID[destId] : null;
   toast(dest && destId !== origId ? `${name} 已暂住${dest.meta.name}（重排时固定在此府）` : `${name} 已取消暂住`);
 }
 
 document.addEventListener('click', ev => {
+  // 工具弹层：点弹层外面收起（点按钮本身单独处理）
+  if (!ev.target.closest('.tools-wrap')) closeToolsPop();
+  if (ev.target.closest('#toolsBtn')) { toggleToolsPop(); return; }
   const openStaySelect = document.querySelector('.stay-select.is-open');
   if (openStaySelect && !ev.target.closest('.stay-select')) {
     openStaySelect.classList.remove('is-open');
@@ -2784,14 +2938,21 @@ document.addEventListener('click', ev => {
   }
   const dataOpenBtn = ev.target.closest('#dataOpenBtn');
   if (dataOpenBtn) {
+    closeToolsPop();
     state.dataOpen = true;
     renderDataModal();
     return;
   }
   const buildingOpenBtn = ev.target.closest('#buildingOpenBtn');
-  if (buildingOpenBtn) { state.buildingOpen = true; renderBuildingModal(); return; }
+  if (buildingOpenBtn) { closeToolsPop(); state.buildingOpen = true; renderBuildingModal(); return; }
   const buildingCloseBtn = ev.target.closest('#buildingClose');
   if (buildingCloseBtn) { closeBuildingModal(); return; }
+  const overviewOpenBtn = ev.target.closest('#overviewOpenBtn');
+  if (overviewOpenBtn) { closeToolsPop(); state.overviewOpen = true; renderOverviewModal(); return; }
+  const overviewCloseBtn = ev.target.closest('#overviewClose');
+  if (overviewCloseBtn) { closeOverviewModal(); return; }
+  const ovRow = ev.target.closest('.ov-row');
+  if (ovRow) { gotoOverviewCity(ovRow.dataset.ovMode, ovRow.dataset.ovCity); return; }
   const dataCloseBtn = ev.target.closest('#dataClose');
   if (dataCloseBtn) { closeDataModal(); return; }
   const btCatBtn = ev.target.closest('[data-bt-cat]');
@@ -2805,7 +2966,7 @@ document.addEventListener('click', ev => {
   const dataImportBtn = ev.target.closest('#dataImportBtn');
   if (dataImportBtn) { const fi = $('#dataImportFile'); if (fi) fi.click(); return; }
   const rulesOpenBtn = ev.target.closest('#rulesOpenBtn');
-  if (rulesOpenBtn) { state.rulesOpen = true; renderRules(); return; }
+  if (rulesOpenBtn) { closeToolsPop(); state.rulesOpen = true; renderRules(); return; }
   const rulesCloseBtn = ev.target.closest('#rulesClose');
   if (rulesCloseBtn) { closeRules(); return; }
   const capClearBtn = ev.target.closest('#capClearBtn');
@@ -2832,6 +2993,7 @@ document.addEventListener('click', ev => {
   const tab = ev.target.closest('.tab[data-city]');
   if (tab) {
     state.cityId = tab.dataset.city;
+    closeToolsPop();
     saveView();
     renderTabs(); renderPoster();
     closeDrawer();
@@ -2908,6 +3070,7 @@ document.addEventListener('click', ev => {
 $('#drawerMask').addEventListener('click', closeDrawer);
 $('#dataMask').addEventListener('click', closeDataModal);
 $('#buildingMask').addEventListener('click', closeBuildingModal);
+$('#overviewMask').addEventListener('click', closeOverviewModal);
 $('#rulesMask').addEventListener('click', closeRules);
 $('#confirmMask').addEventListener('click', () => closeConfirm(false));
 $('#livedFilter').addEventListener('click', () => {
@@ -3103,9 +3266,14 @@ document.addEventListener('keydown', ev => {
     if (state.confirm) { closeConfirm(false); return; }
     if (state.buildingOpen) closeBuildingModal();
     if (state.dataOpen) closeDataModal();
+    if (state.overviewOpen) closeOverviewModal();
     if (state.rulesOpen) closeRules();
     if (state.drawer) closeDrawer();
+    closeToolsPop();
     $('#searchDrop').classList.remove('is-open');
+  } else if ((ev.key === 'Enter' || ev.key === ' ') && state.overviewOpen) {
+    const ovRow = ev.target.closest && ev.target.closest('.ov-row');
+    if (ovRow) { ev.preventDefault(); gotoOverviewCity(ovRow.dataset.ovMode, ovRow.dataset.ovCity); }
   }
 });
 
@@ -3119,7 +3287,8 @@ window.addEventListener('resize', () => {
 let savedView = {};
 try { savedView = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch (e) {}
 rebuildAppliedVolumes();
-const initMode = MODE_BY_ID[savedView.mode] ? savedView.mode : 'all';
+const savedCityId = savedView.cityId && ALL_CITY_BY_ID[savedView.cityId] ? savedView.cityId : null;
+const initMode = viewModeFor(MODE_BY_ID[savedView.mode] ? savedView.mode : 'all', savedCityId);
 applyMode(initMode);
 // 全人物总卷默认只展开「江南群英 · 千年风云」，其余模块默认收起
 const allVol = MODE_BY_ID.all && MODE_BY_ID.all.volumes[0];

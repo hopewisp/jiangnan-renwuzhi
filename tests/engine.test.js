@@ -578,3 +578,106 @@ test('只看暂住：有暂住的人带 is-stay 类；清空暂住后退出只�
   assert.equal(app.clearStays(), 1);
   assert.equal(app.state.onlyStay, false);
 });
+
+test('三页结构：八府分卷 8 州府，其他地点 6 处，引擎仍覆盖 14 个地点', () => {
+  const app = loadApp().app;
+  assert.deepEqual(plain(app.MODES.map(m => m.id)), ['all', 'eight', 'other']);
+  const eight = app.MODE_BY_ID.eight.volumes.map(v => v.id);
+  const other = app.MODE_BY_ID.other.volumes.map(v => v.id);
+  assert.deepEqual(plain(eight), ['yingtian', 'suzhou', 'hangzhou', 'songjiang', 'huizhou', 'yangzhou', 'shaoxing', 'ningbo']);
+  assert.deepEqual(plain(other), ['jimingshan', 'jiangning', 'baixue', 'zongying', 'longgong', 'yezi']);
+  assert.equal(app.MODE_BY_ID.other.label, '其他地点');
+  assert.equal(app.BASE_EIGHT_VOLS.length, 14);
+  assert.deepEqual(plain(app.EIGHT_CITY_IDS), plain(eight.concat(other)));
+  assert.equal(app.BASE_EIGHT_VOLS.reduce((n, v) => n + v.figures.length, 0), 258);
+  assert.equal(app.isCityMode('eight'), true);
+  assert.equal(app.isCityMode('other'), true);
+  assert.equal(app.isCityMode('all'), false);
+});
+
+test('旧视图兼容：八府分卷停在其他地点时自动落到其他地点页', () => {
+  const app = loadApp().app;
+  assert.equal(app.viewModeFor('eight', 'longgong'), 'other');
+  assert.equal(app.viewModeFor('other', 'suzhou'), 'eight');
+  assert.equal(app.viewModeFor('eight', 'suzhou'), 'eight');
+  assert.equal(app.viewModeFor('other', 'jimingshan'), 'other');
+  assert.equal(app.viewModeFor('all', 'all'), 'all');
+  assert.equal(app.viewModeFor('nope', 'suzhou'), 'all');
+});
+
+test('其他地点页：页签只有 6 个地点，CITY_OF 仍含全部 14 个地点，暂住可跨页', () => {
+  const app = loadApp().app;
+  app.applyMode('other');
+  assert.deepEqual(plain(app.CITIES.map(v => v.id)), ['jimingshan', 'jiangning', 'baixue', 'zongying', 'longgong', 'yezi']);
+  assert.equal(Object.keys(app.CITY_OF).length, 258);
+  assert.equal(app.CITY_OF['李煜'], 'yingtian');
+  assert.equal(app.CITY_OF['龙女'], 'longgong');
+  assert.equal(Object.keys(app.ALL_CITY_BY_ID).length, 14);
+  assert.equal(app.ALL_CITY_BY_ID['longgong'].meta.name, '龙宫');
+  // 应天的人暂住龙宫：在龙宫页的当前名单里能看到他（原属仍是应天）
+  app.state.stays['李煜'] = 'longgong';
+  const lg = app.CITY_BY_ID['longgong'];
+  const info = app.cityStayInfo(lg);
+  assert.equal(info.inNames.includes('李煜'), true);
+  assert.equal(info.currentNames.includes('李煜'), true);
+  assert.equal(app.CITY_OF['李煜'], 'yingtian');
+  app.applyMode('eight');
+  assert.equal(app.CITIES.length, 8);
+  assert.equal(Object.keys(app.CITY_OF).length, 258);
+});
+
+test('分卷总览：14 地点、人数合计 258、已入住/已拥有/暂住与天赋统计', () => {
+  const { app } = loadApp({ storage: {
+    jnbj_lived_v1: JSON.stringify(['李煜', '钟馗']),
+    jnbj_owned_v1: JSON.stringify(['李煜', '龙女']),
+    jnbj_stays_v1: JSON.stringify({ 钟馗: 'yingtian' }),
+  } });
+  const data = app.overviewData();
+  assert.equal(data.groups.length, 2);
+  assert.deepEqual(plain(data.groups.map(g => g.label)), ['八府分卷', '其他地点']);
+  const rows = data.groups.flatMap(g => g.rows);
+  assert.equal(rows.length, 14);
+  const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+  assert.equal(byId.yingtian.count, app.BASE_EIGHT_VOLS.find(v => v.id === 'yingtian').figures.length);
+  assert.equal(byId.longgong.count, 6);
+  assert.equal(byId.zongying.count, 0);
+  assert.equal(data.totals.count, 258);
+  assert.equal(data.totals.lived, 2);
+  assert.equal(data.totals.owned, 2);
+  assert.equal(data.totals.stays, 1);
+  assert.equal(byId.yingtian.stays, 1);
+  // 天赋构成与该地点「天赋统计」口径一致：兼项各计一次
+  const ytNames = app.BASE_EIGHT_VOLS.find(v => v.id === 'yingtian').figures.map(f => f.name);
+  assert.equal(byId.yingtian.cats['制作'], ytNames.filter(n => (app.NODES[n].cats || []).includes('制作')).length);
+  // 未设配额时没有缺口
+  assert.ok(rows.every(r => r.under.length === 0));
+});
+
+test('分卷总览：配额缺口按当前生效配额对比当前分配结果', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 99 }, songjiang: { 理财: 1 } };
+  const data = app.overviewData();
+  const rows = Object.fromEntries(data.groups.flatMap(g => g.rows).map(r => [r.id, r]));
+  assert.deepEqual(plain(rows.yingtian.under.map(x => [x.label, x.n])), [['制作', 99]]);
+  assert.ok(rows.yingtian.under[0].actual < 99);
+  assert.equal(rows.songjiang.under.length, 0);
+  // 关闭配额规则后不再报告缺口
+  app.state.ruleChecked.quota = false;
+  const off = app.overviewData();
+  assert.ok(off.groups.flatMap(g => g.rows).every(r => r.under.length === 0));
+});
+
+test('分卷总览：应用自定义重排后统计的是重排后的分配', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 8 } };
+  app.state.stays['钟馗'] = 'yingtian';
+  applyLike(app);
+  const data = app.overviewData();
+  const yt = data.groups[0].rows.find(r => r.id === 'yingtian');
+  assert.equal(data.custom, true);
+  assert.equal(yt.count, app.customEightVols.find(v => v.id === 'yingtian').figures.length);
+  assert.equal(yt.stays, 1);
+  assert.equal(data.totals.count, 258);
+});
