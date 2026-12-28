@@ -624,40 +624,40 @@ function drawOnlyLines() {
   if (!panel || panel.hidden) return;
   const body = panel.querySelector('.only-panel-body');
   if (!body || body.hidden) return;
+  const old = body.querySelector('svg.only-lines');
+  if (old) old.remove();
+  const cells = Array.from(body.querySelectorAll('.only-person'));
   const data = onlyFilterData();
   const onSet = new Set(data ? data.groups.flatMap(g => g.people.filter(p => p.on).map(p => p.name)) : []);
-  panel.querySelectorAll('.only-group').forEach(groupEl => {
-    const old = groupEl.querySelector('svg.only-lines');
-    if (old) old.remove();
-    const cells = Array.from(groupEl.querySelectorAll('.only-person'));
-    const set = new Set(cells.map(c => c.dataset.onlyPerson));
-    const base = groupEl.getBoundingClientRect();
-    const pos = {};
-    cells.forEach(c => {
-      const av = c.querySelector('.only-avatar');
-      if (!av) return;
-      const r = av.getBoundingClientRect();
-      pos[c.dataset.onlyPerson] = { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2 };
-    });
-    const segs = [];
-    EDGES.forEach(e => {
-      if (!set.has(e.a) || !set.has(e.b)) return;
-      const A = pos[e.a], B = pos[e.b];
-      if (!A || !B) return;
-      const onEdge = onSet.has(e.a) && onSet.has(e.b) ? ' is-on-edge' : '';
-      segs.push(`<line class="only-edge edge-${e.type}${onEdge}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
-    });
-    if (!segs.length) return;
-    const w = groupEl.clientWidth, h = groupEl.clientHeight;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'only-lines');
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.setAttribute('width', w);
-    svg.setAttribute('height', h);
-    svg.setAttribute('aria-hidden', 'true');
-    svg.innerHTML = segs.join('');
-    groupEl.insertBefore(svg, groupEl.firstChild);
+  const br = body.getBoundingClientRect();
+  const pos = {};
+  cells.forEach(c => {
+    const av = c.querySelector('.only-avatar');
+    if (!av) return;
+    const r = av.getBoundingClientRect();
+    pos[c.dataset.onlyPerson] = {
+      x: r.left - br.left - body.clientLeft + body.scrollLeft + r.width / 2,
+      y: r.top - br.top - body.clientTop + body.scrollTop + r.height / 2,
+    };
   });
+  // 只要两人都在当前面板里就画线（含暂住人物与各关系群之间的跨卡片关系）
+  const segs = [];
+  EDGES.forEach(e => {
+    const A = pos[e.a], B = pos[e.b];
+    if (!A || !B) return;
+    const onEdge = onSet.has(e.a) && onSet.has(e.b) ? ' is-on-edge' : '';
+    segs.push(`<line class="only-edge edge-${e.type}${onEdge}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
+  });
+  if (!segs.length) return;
+  const w = Math.max(body.scrollWidth, body.clientWidth), h = Math.max(body.scrollHeight, body.clientHeight);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'only-lines');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = segs.join('');
+  body.insertBefore(svg, body.firstChild);
 }
 // 悬停聚焦（参考全人物总卷「江南群英」星图）：只保留悬停者与其相关人物 / 连线，其余淡出
 function onlyRelatedNames(name) {

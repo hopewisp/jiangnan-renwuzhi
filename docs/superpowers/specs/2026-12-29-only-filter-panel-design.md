@@ -122,3 +122,10 @@
   - 验证：陈随、杜甫、白居易、元稹悬停时按钮中心与头像中心偏差均为 0px（shift 0），且按钮完整落在滚动区内（如白居易 40–151、元稹 156–267，body 35–1230）。
 - 高亮线太黑太粗：`.only-panel.has-focus .only-edge.is-lit{opacity:.82;stroke-width:1.3}`（原 1.8px/0.95），史实线高亮改用稍柔的墨色 `var(--ink2)`；金色传说线、朱色游戏线颜色不变。
 - 测试 62 项、`node --check` 与构建通过。
+
+## 追加修正：跨关系群 / 暂住人物也画关系线（2026-12-29，用户：「暂住人物，不显示线条吗？」）
+
+- 原因：关系线原来是每个关系群卡片内单独画一份 SVG（只连同组内的人），所以「暂住人物」组与各关系群之间、以及任何跨卡片的关系（如暂住的苏小妹 ↔ 白居易·关系群里的苏轼）都没有线。
+- 修法：`drawOnlyLines()` 改为在 `.only-panel-body` 上只生成**一张覆盖整个滚动区的 SVG**（`body.insertBefore(svg, body.firstChild)`，`viewBox` 取 `max(scrollWidth, clientWidth) × max(scrollHeight, clientHeight)`）；坐标按头像相对 body 的 `rect - bodyRect - clientLeft/clientTop + scrollLeft/scrollTop` 计算（滚动时 SVG 随内容一起滚动）。遍历全部 `EDGES`：只要两端人物都在当前面板（含暂住人物）就画线，`is-on-edge` 按两端是否都符合筛选判断。
+- 层级：`.only-panel-body{position:relative}`；`body > .only-lines{left:0;top:0;width:auto;height:auto;z-index:2;overflow:visible}`；`.only-group-head{z-index:4}`、`.only-person{z-index:3}`（悬停 9）→ 跨卡片线画在卡片底色/边框之上、人物与群标题之下，不挡点击；聚焦的 `is-lit`/淡化、`onlyRelatedNames`（本就按全面板可见人物算）自动跨组生效。
+- 浏览器验证：应天府中苏小妹暂住应天后进入「暂住人物」组，面板 1 张 SVG（组内 SVG 0 张）共 29 条线，其中 苏小妹–苏轼（传说兄妹）跨卡片线存在（x 177→1004, y 114→276）；悬停苏小妹：`is-focus`=苏小妹、跨组的苏轼 `is-hot`、唯一 `is-lit` 线为 苏轼-苏小妹（1.3px / .82），标题行「苏小妹 的关系：苏轼（传说兄妹）」。测试 62 项、`node --check` 与构建通过。
