@@ -823,22 +823,16 @@ img{max-width:100%}
 .only-panel.has-focus .only-edge.is-lit.edge-legend{stroke:var(--gold)}
 .only-panel.has-focus .only-edge.is-lit.edge-game{stroke:var(--cinnabar)}
 /* 悬停操作区：与星图 .map-actions 一致（白底描边胶囊，已标记改成「✓ 取消入住 / ✓ 取消拥有」） */
-.only-acts{position:absolute;left:50%;bottom:calc(100% - 2px);transform:translateX(-50%);display:none;gap:3px;z-index:10;white-space:nowrap;margin:0;justify-content:center}
-.only-person:hover .only-acts,.only-person:focus-within .only-acts{display:flex}
+.only-acts{position:absolute;left:26px;bottom:calc(100% - 2px);display:flex;visibility:hidden;opacity:0;pointer-events:none;gap:3px;z-index:10;white-space:nowrap;margin:0;justify-content:flex-start;transition:opacity .12s ease}
+.only-person:hover .only-acts,.only-person:focus-within .only-acts{visibility:visible;opacity:1;pointer-events:auto}
 .only-act{flex:0 0 auto;height:20px;line-height:18px;font-size:10px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;background:#fffdf7;font-family:var(--font-sans);white-space:nowrap;cursor:pointer}
 .only-act-lived{border:1px solid var(--cinnabar);color:var(--cinnabar)}
 .only-act-lived:hover{background:var(--cinnabar);color:#fff8ec}
 .only-act-owned{border:1px solid var(--gold);color:var(--gold)}
 .only-act-owned:hover{background:var(--gold);color:#fff8ec}
 .only-empty{margin:4px 0 2px;font-size:11.5px;color:var(--muted)}
-@media (hover:none){.only-acts{display:flex;bottom:100%}}
+@media (hover:none){.only-acts{visibility:visible;opacity:1;pointer-events:auto;bottom:100%}}
 
-/* 只看筛选面板：首列/末列人物的悬停按钮贴边对齐不裁切；聚焦高亮线调细调淡 */
-.only-person.is-col-first .only-acts{left:0;transform:none}
-.only-person.is-col-last .only-acts{left:auto;right:0;transform:none}
+/* 只看筛选面板：聚焦高亮线调细调淡；悬停按钮位置由 positionOnlyActs() 按居中+边缘夹取计算 */
 .only-panel.has-focus .only-edge.is-lit{opacity:.82;stroke-width:1.3}
 .only-panel.has-focus .only-edge.is-lit.edge-history{stroke:var(--ink2)}
-
-/* 同时属于首列与末列（单独一行的唯一人物）时按首列左对齐 */
-.only-person.is-col-last .only-acts{left:auto;right:0;transform:none}
-.only-person.is-col-first .only-acts{left:0;right:auto;transform:none}

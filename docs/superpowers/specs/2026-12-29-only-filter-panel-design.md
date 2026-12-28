@@ -118,5 +118,7 @@
 - 悬停按钮裁切：按钮文字变长（「✓ 取消入住」等）后，居中定位在第一列/最后一列仍会溢出卡片被滚动区裁掉。`renderOnlyPanel()` 按网格列号给人物单元加 `is-col-first` / `is-col-last`（`col = idx % cols`；最后一项也算末列；单独一行时两者都有）；CSS：
   `.is-col-last .only-acts{left:auto;right:0;transform:none}`、`.is-col-first .only-acts{left:0;right:auto;transform:none}`（首列规则写在后面，一个人同时是首列与末列时按首列左对齐）。
   验证：白居易（首列）按钮 70–181 在卡片 59–248 内；元稹（末列）126–238 在卡片内；柳宗元（首列+末列）70–164 在卡片内；均在滚动区内。
+  - **修正（用户：「按钮的位置是否太偏了？」）**：按列强制贴边会让按钮明显偏向邻座人物（如末列人物的按钮大部分压在左侧人物上方）。改成**始终以悬停人物为中心**：移除 is-col-first / is-col-last 规则；`.only-acts` 改为常驻布局但 `visibility:hidden; opacity:0; pointer-events:none`（hover/focus-within 时 `visibility:visible; opacity:1; pointer-events:auto`），由 `positionOnlyActs()` 在渲染后/窗口 resize 时逐个测量按钮宽度，按「人物中心 − 按钮宽/2」设置 `left`，只有按钮会超出 `.only-panel-body` 左右 4px 内边距时才向内夹取（`left = body.left+4-cell.left` 或 `body.right-4-cell.left-w`）。
+  - 验证：陈随、杜甫、白居易、元稹悬停时按钮中心与头像中心偏差均为 0px（shift 0），且按钮完整落在滚动区内（如白居易 40–151、元稹 156–267，body 35–1230）。
 - 高亮线太黑太粗：`.only-panel.has-focus .only-edge.is-lit{opacity:.82;stroke-width:1.3}`（原 1.8px/0.95），史实线高亮改用稍柔的墨色 `var(--ink2)`；金色传说线、朱色游戏线颜色不变。
 - 测试 62 项、`node --check` 与构建通过。

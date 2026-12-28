@@ -569,15 +569,13 @@ function renderOnlyPanel() {
         const cols = Math.max(1, Math.ceil(Math.sqrt(g.total)));
         return `<div class="only-group" style="--cc:${esc(g.color)}">
         <div class="only-group-head">${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
-        <div class="only-people" style="--only-cols:${cols}">${g.people.map((p, idx) => {
+        <div class="only-people" style="--only-cols:${cols}">${g.people.map(p => {
           const nd = NODES[p.name] || {};
           const isLived = state.lived.has(p.name);
           const isOwned = state.owned.has(p.name);
           const isStay = state.stays[p.name] === data.city.id;
-          const col = idx % cols;
-          const colCls = `${col === 0 ? ' is-col-first' : ''}${col === cols - 1 || idx === g.total - 1 ? ' is-col-last' : ''}`;
           const title = `${p.name} · ${g.label}${nd.epithet ? ' · ' + nd.epithet : ''}${p.on ? ' · 符合当前只看筛选' : ''} · 点击查看人物详情`;
-          return `<div class="only-person${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}${p.on ? '' : ' is-off'}${colCls}" data-only-person="${esc(p.name)}">
+          return `<div class="only-person${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}${p.on ? '' : ' is-off'}" data-only-person="${esc(p.name)}">
             <button class="only-person-open" type="button" data-only-name="${esc(p.name)}" title="${esc(title)}"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(p.name)}" draggable="false"></span><span class="only-name">${esc(p.name)}</span></button>
             <span class="only-acts">
               <button class="only-act only-act-lived" type="button" data-lived="${esc(p.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓ 取消入住' : '＋ 入住'}</button>
@@ -597,6 +595,28 @@ function renderOnlyPanel() {
   <div class="only-panel-body"${open ? '' : ' hidden'}>${body}</div>`;
   clearOnlyFocus();
   drawOnlyLines();
+  positionOnlyActs();
+}
+// 悬停操作按钮：默认以人物头像为中心；只有靠近滚动区左右边缘会被裁时，才向内平移
+function positionOnlyActs() {
+  const panel = $('#onlyPanel');
+  if (!panel || panel.hidden) return;
+  const body = panel.querySelector('.only-panel-body');
+  if (!body || body.hidden) return;
+  const br = body.getBoundingClientRect();
+  panel.querySelectorAll('.only-person').forEach(cell => {
+    const acts = cell.querySelector('.only-acts');
+    if (!acts) return;
+    const w = acts.offsetWidth;
+    if (!w) return;
+    const cr = cell.getBoundingClientRect();
+    let left = (cr.width - w) / 2;
+    const absLeft = cr.left + left;
+    const pad = 4;
+    if (absLeft < br.left + pad) left = br.left + pad - cr.left;
+    if (absLeft + w > br.right - pad) left = br.right - pad - cr.left - w;
+    acts.style.left = `${Math.round(left)}px`;
+  });
 }
 // 在面板的每个关系群里按小头像位置画关系线（与海报同一套关系颜色：史实墨线 / 传说金虚线 / 游戏朱点线）
 function drawOnlyLines() {
@@ -3600,7 +3620,7 @@ document.addEventListener('keydown', ev => {
 let resizeTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { fitPoster(); drawOnlyLines(); }, 120);
+  resizeTimer = setTimeout(() => { fitPoster(); drawOnlyLines(); positionOnlyActs(); }, 120);
 });
 
 /* init */
