@@ -21,11 +21,15 @@
       <span class="status-group lived-group">
         <button class="pill-btn" id="livedFilter" type="button">只看已入住</button>
         <span class="lived-count" id="livedCount">已入住 0 / 258</span>
-        <button class="status-clear" id="livedClearBtn" type="button" hidden title="清空全部入住标记和暂住（不影响已拥有）">清空</button>
+        <button class="status-clear" id="livedClearBtn" type="button" hidden title="清空全部入住标记（不影响已拥有与暂住）">清空</button>
       </span>
       <span class="status-group owned-group">
         <button class="pill-btn" id="ownedFilter" type="button">只看已拥有</button>
         <span class="lived-count" id="ownedCount">已拥有 0 / 258</span>
+      </span>
+      <span class="status-group stay-group">
+        <span class="lived-count" id="stayCount">暂住 0 人</span>
+        <button class="status-clear" id="stayClearBtn" type="button" hidden title="清空全部暂住人物（不影响已入住与已拥有）">清空</button>
       </span>
     </div>
   </div>

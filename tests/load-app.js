@@ -18,7 +18,7 @@ const API = [
   'cleanQuotas', 'effectiveQuotas', 'quotaIssues', 'quotaIssueText', 'quotaDraftWarnText', 'quotaPanelWarnText',
   'quotaRowsHTML', 'quotaRowSumHTML', 'setQuotaDraft',
   'capDraftDeficit', 'capOverflowInfo', 'isCuratedRuleset', 'normalizeRuleOrder', 'rulesDraftDirty', 'computeRulesStatusText',
-  'normalizeImportedRuleset', 'rebuildAppliedVolumes', 'saveRuleset', 'resetRulesDraft', 'figureHTML', 'clearLived',
+  'normalizeImportedRuleset', 'rebuildAppliedVolumes', 'saveRuleset', 'resetRulesDraft', 'figureHTML', 'clearLived', 'clearStays',
   'confirmDialog', 'closeConfirm', 'BUILDINGS', 'filterBuildings', 'buildingFiltersHTML', 'buildingCountText', 'buildingTableBodyHTML',
   'talentLines', 'splitTalentCondition',
 ];

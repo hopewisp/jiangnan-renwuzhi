@@ -116,7 +116,7 @@ img{max-width:100%}
 .fig-name .tier.t-侯{color:var(--gold)}
 .fig-name .tier.t-卿{color:var(--teal)}
 .fig-name .tier.t-士{color:var(--jade)}
-.fig-name .stay-tag{display:inline-block;margin-left:4px;padding:0 4px;border:1px solid rgba(162,119,47,.6);border-radius:999px;color:var(--gold);font-size:9px;font-family:var(--font-sans);font-style:normal;line-height:14px;vertical-align:1px}
+.fig-name .stay-tag{display:inline-block;margin-left:4px;padding:1px 6px;border:0;border-radius:999px;background:var(--gold);color:#fff8ec;font-size:10px;font-weight:700;font-family:var(--font-sans);font-style:normal;line-height:1.35;letter-spacing:.02em;vertical-align:2px;white-space:nowrap}
 .fig-cap{display:block;font-size:11.5px;color:var(--muted);line-height:1.35;font-family:var(--font-sans);height:31px;overflow:hidden;margin-top:1px}
 .lived-btn{position:absolute;top:0;right:2px;z-index:5;border:1px dashed rgba(80,62,38,.4);background:rgba(255,253,247,.92);color:var(--muted);border-radius:999px;font-size:10.5px;font-family:var(--font-sans);padding:1px 6px;line-height:1.5;white-space:nowrap}
 .lived-btn:hover{border-color:var(--cinnabar);color:var(--cinnabar)}
@@ -570,6 +570,8 @@ img{max-width:100%}
 .status-clear:hover{background:rgba(165,62,47,.1);color:var(--cinnabar)}
 /* 类里设了 display 会盖掉 hidden 的默认隐藏，必须显式写 */
 .status-clear[hidden]{display:none}
+.status-group.stay-group{padding-left:7px}
+.status-group.stay-group .lived-count b{color:var(--gold)}
 @media print{.status-group{display:none!important}}
 
 .rule-detail{margin:4px 0 0 14px;font-size:11.5px;line-height:1.65;color:var(--ink2)}

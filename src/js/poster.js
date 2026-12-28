@@ -393,6 +393,11 @@ function updateLivedCount() {
   if (clearBtn) clearBtn.hidden = !state.lived.size;
   $('#ownedCount').innerHTML = `已拥有 <b>${state.owned.size}</b> / ${total}`;
   $('#ownedFilter').classList.toggle('is-on', state.onlyOwned);
+  const stays = Object.keys(state.stays).length;
+  const stayCount = $('#stayCount');
+  if (stayCount) stayCount.innerHTML = `暂住 <b>${stays}</b> 人`;
+  const stayClearBtn = $('#stayClearBtn');
+  if (stayClearBtn) stayClearBtn.hidden = !stays;
 }
 
 /* ---------- connectors SVG ---------- */
@@ -2615,17 +2620,38 @@ function toggleLived(name) {
   toast(state.lived.has(name) ? `${name} 已标记为入住` : `${name} 已取消入住`);
 }
 
-// 清空全部入住标记和暂住记录，返回清空的入住人数；确认框与界面刷新由点击处理负责
+// 清空全部入住标记，返回清空的人数；确认框与界面刷新由点击处理负责（暂住另由 clearStays 清）
 function clearLived() {
   const n = state.lived.size;
   if (!n) return 0;
   state.lived.clear();
   // 清空后没有人算「已入住」，筛选再开着整页都会变灰
   state.onlyLived = false;
-  state.stays = {};
   saveLived();
+  return n;
+}
+async function confirmClearLived() {
+  if (!state.lived.size) return;
+  const ok = await confirmDialog({
+    title: '清空已入住',
+    message: `将清空 ${state.lived.size} 位居民的入住标记。`,
+    notes: ['已拥有与暂住不受影响。'],
+    okText: '清空',
+  });
+  if (!ok) return;
+  const n = clearLived();
+  const scrollY = window.scrollY;
+  renderPoster();
+  window.scrollTo(0, scrollY);
+  if (state.drawer && state.drawer.kind === 'node') renderDrawer();
+  toast(`已清空 ${n} 人的入住标记`);
+}
+// 清空全部暂住，返回清空的人数；规则已应用且显示的是自定义分卷时，暂住是重排的输入，清空后立即重排
+function clearStays() {
+  const n = Object.keys(state.stays).length;
+  if (!n) return 0;
+  state.stays = {};
   saveStays();
-  // 规则已应用且显示的是自定义分卷时，暂住是重排的输入：清空后立即重排
   if (state.rulesApplied && customEightVols) {
     rebuildAppliedVolumes();
     applyMode(state.mode);
@@ -2635,24 +2661,22 @@ function clearLived() {
   }
   return n;
 }
-async function confirmClearLived() {
-  if (!state.lived.size) return;
+async function confirmClearStays() {
   const stays = Object.keys(state.stays).length;
+  if (!stays) return;
   const ok = await confirmDialog({
-    title: '清空已入住',
-    message: stays
-      ? `将清空 ${state.lived.size} 位居民的入住标记和 ${stays} 人的暂住记录。`
-      : `将清空 ${state.lived.size} 位居民的入住标记。`,
-    notes: ['已拥有不受影响。'].concat(stays && state.rulesApplied && customEightVols ? ['暂住清空后，九府分卷会立即按已应用的规则重新排布。'] : []),
+    title: '清空暂住',
+    message: `将清空 ${stays} 人的暂住记录。`,
+    notes: ['已入住标记与已拥有不受影响。'].concat(state.rulesApplied && customEightVols ? ['暂住清空后，九府分卷会立即按已应用的规则重新排布。'] : []),
     okText: '清空',
   });
   if (!ok) return;
-  const n = clearLived();
+  const n = clearStays();
   const scrollY = window.scrollY;
   renderPoster();
   window.scrollTo(0, scrollY);
   if (state.drawer && state.drawer.kind === 'node') renderDrawer();
-  toast(stays ? `已清空 ${n} 人的入住标记、${stays} 人的暂住` : `已清空 ${n} 人的入住标记`);
+  toast(`已清空 ${n} 人的暂住`);
 }
 
 function toggleOwned(name) {
@@ -2857,6 +2881,7 @@ $('#livedFilter').addEventListener('click', () => {
   toast(state.onlyLived ? '只看已入住居民' : '显示全部居民');
 });
 $('#livedClearBtn').addEventListener('click', confirmClearLived);
+$('#stayClearBtn').addEventListener('click', confirmClearStays);
 $('#ownedFilter').addEventListener('click', () => {
   state.onlyOwned = !state.onlyOwned;
   renderPoster();
