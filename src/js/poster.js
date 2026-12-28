@@ -567,7 +567,16 @@ function renderOnlyPanel() {
         <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(data.city.color || '#8a7a5c')}"></i>${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
         <div class="only-people">${g.people.map(p => {
           const nd = NODES[p.name] || {};
-          return `<button class="only-person${p.on ? ' is-on' : ' is-off'}" type="button" data-only-name="${esc(p.name)}" title="${esc(p.name)} · ${esc(g.label)}${nd.epithet ? ' · ' + esc(nd.epithet) : ''}${p.on ? ' · 符合当前只看筛选' : ''} · 点击查看人物详情"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(p.name)}" draggable="false"></span><span class="only-name">${esc(p.name)}</span></button>`;
+          const isLived = state.lived.has(p.name);
+          const isOwned = state.owned.has(p.name);
+          const title = `${p.name} · ${g.label}${nd.epithet ? ' · ' + nd.epithet : ''}${p.on ? ' · 符合当前只看筛选' : ''} · 点击查看人物详情`;
+          return `<div class="only-person${p.on ? ' is-on' : ' is-off'}" data-only-person="${esc(p.name)}">
+            <button class="only-person-open" type="button" data-only-name="${esc(p.name)}" title="${esc(title)}"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(p.name)}" draggable="false"></span><span class="only-name">${esc(p.name)}</span></button>
+            <span class="only-acts">
+              <button class="only-act only-act-lived${isLived ? ' is-on' : ''}" type="button" data-lived="${esc(p.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓已入住' : '＋入住'}</button>
+              <button class="only-act only-act-owned${isOwned ? ' is-on' : ''}" type="button" data-owned="${esc(p.name)}" title="${isOwned ? '点击取消拥有' : '标记为已拥有'}">${isOwned ? '✓已拥有' : '＋拥有'}</button>
+            </span>
+          </div>`;
         }).join('')}</div>
       </div>`).join('')
     : '<p class="only-empty">本府暂无可展示的人物</p>';
@@ -577,6 +586,45 @@ function renderOnlyPanel() {
     <button class="only-panel-toggle" id="onlyPanelToggle" type="button" aria-expanded="${open}">${open ? '收起 ▴' : '展开 ▾'}</button>
   </div>
   <div class="only-panel-body"${open ? '' : ' hidden'}>${body}</div>`;
+  drawOnlyLines();
+}
+// 在面板的每个关系群里按小头像位置画关系线（与海报同一套关系颜色：史实墨线 / 传说金虚线 / 游戏朱点线）
+function drawOnlyLines() {
+  const panel = $('#onlyPanel');
+  if (!panel || panel.hidden) return;
+  const body = panel.querySelector('.only-panel-body');
+  if (!body || body.hidden) return;
+  panel.querySelectorAll('.only-group').forEach(groupEl => {
+    const old = groupEl.querySelector('svg.only-lines');
+    if (old) old.remove();
+    const cells = Array.from(groupEl.querySelectorAll('.only-person'));
+    const set = new Set(cells.map(c => c.dataset.onlyPerson));
+    const base = groupEl.getBoundingClientRect();
+    const pos = {};
+    cells.forEach(c => {
+      const av = c.querySelector('.only-avatar');
+      if (!av) return;
+      const r = av.getBoundingClientRect();
+      pos[c.dataset.onlyPerson] = { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2 };
+    });
+    const segs = [];
+    EDGES.forEach(e => {
+      if (!set.has(e.a) || !set.has(e.b)) return;
+      const A = pos[e.a], B = pos[e.b];
+      if (!A || !B) return;
+      segs.push(`<line class="only-edge edge-${e.type}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
+    });
+    if (!segs.length) return;
+    const w = groupEl.clientWidth, h = groupEl.clientHeight;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'only-lines');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('width', w);
+    svg.setAttribute('height', h);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = segs.join('');
+    groupEl.insertBefore(svg, groupEl.firstChild);
+  });
 }
 
 /* ---------- connectors SVG ---------- */
@@ -3483,7 +3531,7 @@ document.addEventListener('keydown', ev => {
 let resizeTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(fitPoster, 120);
+  resizeTimer = setTimeout(() => { fitPoster(); drawOnlyLines(); }, 120);
 });
 
 /* init */

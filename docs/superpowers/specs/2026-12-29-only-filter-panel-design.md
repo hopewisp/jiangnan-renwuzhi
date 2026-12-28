@@ -43,3 +43,10 @@
 - 摘要标题：`筛选名(+ 连接) · 当前地点名 匹配人数 / 总人数 人`，例如 `只看已拥有 · 应天府 4 / 44 人`。
 - 测试改为：只列当前地点（应天/苏州各自的关系群标题）、每组列出全部人物且 on 正确（李煜 on、白居易 off）、暂住人物组（钟馗 off）、组合筛选 on 集合、只看暂住只有钟馗 on、龙宫默认空 → 暂住李煜后出现「暂住人物」组 `[{name:'李煜', on:true}]`。
 - 浏览器验证：应天府点「只看已拥有」→ 面板直接展开（`收起 ▴`）、标题 `只看已拥有 · 应天府 4 / 44 人`、13 个关系群组（含末尾暂住人物组），已拥有的白居易/苏轼/李煜/钟馗为金环彩色、其余灰淡；收起后切到苏州府仍保持收起、组标题换成苏州府的「钟馗 · 关系群」；关闭再开启筛选重新展开；点头像打开人物详情；只看暂住时只有钟馗高亮。
+
+## 追加：关系线 + 入住/拥有操作按钮（2026-12-29，用户追问）
+
+用户指出面板里「关系线呢？而且为什么没有显示入住、拥有的操作按钮？」：
+- **关系线**：`renderOnlyPanel()` 渲染完后调用 `drawOnlyLines()` —— 对每个 `.only-group`，读取 `.only-person` 中 `.only-avatar` 的圆心位置（相对 `.only-group`），把两端都在该关系群内的 `EDGES` 画成 `<svg class="only-lines">` 的 `<line class="only-edge edge-${type}">`：史实墨线、传说·文学金色虚线、游戏改编朱色点线（与海报配色一致，悬停有 `<title>` 显示「A ↔ B · 关系名（类型）」）；svg 绝对定位 inset 0、z-index 0、pointer-events none，头像/按钮在 z-index 1 之上。面板展开/收起、勾选切换、切页签/模式、窗口 resize 后都会在 `renderOnlyPanel` 或 resize 回调中重画。
+- **入住/拥有操作按钮**：每个 `.only-person` 改为 `<div>` 容器（`data-only-person`），内含打开详情的 `<button class="only-person-open" data-only-name>`（头像 + 姓名）和 `.only-acts` 两个小胶囊按钮：`data-lived`（`＋入住` / `✓已入住`，朱砂色）与 `data-owned`（`＋拥有` / `✓已拥有`，金色），复用原有 `data-lived` / `data-owned` 点击委托（toggleLived / toggleOwned → renderPoster 重绘面板、计数与高亮同步）；非匹配者的淡化只作用在 `.only-person-open` 上（opacity .42），操作按钮保持可点。单元格宽 100px，按钮 9.5px 字号。
+- 浏览器验证：应天府 44 人 → 44 个入住按钮 + 44 个拥有按钮、13 组中 11 组有连线共 28 条（白居易 · 关系群 8 条，含 edge-history / edge-game）；点「＋入住」变 `✓已入住` 且标题计数 +1；点「＋拥有」元稹 → 变 `✓已拥有`、`only-person` 从 is-off 变 is-on、标题 3/44 → 4/44；再点取消恢复 is-off；点 `.only-person-open` 正常打开人物详情；svg 覆盖层不影响点击。
