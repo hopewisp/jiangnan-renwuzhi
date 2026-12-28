@@ -566,17 +566,18 @@ function renderOnlyPanel() {
   const open = !!state.onlyPanelOpen;
   const body = data.groups.length
     ? data.groups.map(g => `<div class="only-group" style="--cc:${esc(g.color)}">
-        <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(g.color)}"></i>${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
+        <div class="only-group-head">${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
         <div class="only-people" style="--only-cols:${Math.max(1, Math.ceil(Math.sqrt(g.total)))}">${g.people.map(p => {
           const nd = NODES[p.name] || {};
           const isLived = state.lived.has(p.name);
           const isOwned = state.owned.has(p.name);
+          const isStay = state.stays[p.name] === data.city.id;
           const title = `${p.name} · ${g.label}${nd.epithet ? ' · ' + nd.epithet : ''}${p.on ? ' · 符合当前只看筛选' : ''} · 点击查看人物详情`;
-          return `<div class="only-person${p.on ? ' is-on' : ' is-off'}" data-only-person="${esc(p.name)}">
+          return `<div class="only-person${isLived ? ' is-lived' : ''}${isOwned ? ' is-owned' : ''}${isStay ? ' is-stay' : ''}${p.on ? '' : ' is-off'}" data-only-person="${esc(p.name)}">
             <button class="only-person-open" type="button" data-only-name="${esc(p.name)}" title="${esc(title)}"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(p.name)}" draggable="false"></span><span class="only-name">${esc(p.name)}</span></button>
             <span class="only-acts">
-              <button class="only-act only-act-lived${isLived ? ' is-on' : ''}" type="button" data-lived="${esc(p.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓已入住' : '＋入住'}</button>
-              <button class="only-act only-act-owned${isOwned ? ' is-on' : ''}" type="button" data-owned="${esc(p.name)}" title="${isOwned ? '点击取消拥有' : '标记为已拥有'}">${isOwned ? '✓已拥有' : '＋拥有'}</button>
+              <button class="only-act only-act-lived" type="button" data-lived="${esc(p.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓ 取消入住' : '＋ 入住'}</button>
+              <button class="only-act only-act-owned" type="button" data-owned="${esc(p.name)}" title="${isOwned ? '点击取消拥有' : '标记为已拥有'}">${isOwned ? '✓ 取消拥有' : '＋ 拥有'}</button>
             </span>
           </div>`;
         }).join('')}</div>
@@ -598,6 +599,8 @@ function drawOnlyLines() {
   if (!panel || panel.hidden) return;
   const body = panel.querySelector('.only-panel-body');
   if (!body || body.hidden) return;
+  const data = onlyFilterData();
+  const onSet = new Set(data ? data.groups.flatMap(g => g.people.filter(p => p.on).map(p => p.name)) : []);
   panel.querySelectorAll('.only-group').forEach(groupEl => {
     const old = groupEl.querySelector('svg.only-lines');
     if (old) old.remove();
@@ -616,7 +619,8 @@ function drawOnlyLines() {
       if (!set.has(e.a) || !set.has(e.b)) return;
       const A = pos[e.a], B = pos[e.b];
       if (!A || !B) return;
-      segs.push(`<line class="only-edge edge-${e.type}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
+      const onEdge = onSet.has(e.a) && onSet.has(e.b) ? ' is-on-edge' : '';
+      segs.push(`<line class="only-edge edge-${e.type}${onEdge}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
     });
     if (!segs.length) return;
     const w = groupEl.clientWidth, h = groupEl.clientHeight;

@@ -774,95 +774,61 @@ img{max-width:100%}
 .quota-table .quota-sum.is-over{color:var(--cinnabar);font-weight:700}
 .quota-warn{margin-top:4px;font-size:10.5px;color:var(--cinnabar);font-family:var(--font-sans);line-height:1.5}
 
-/* 只看筛选：当前页小头像面板（展开 / 收起） */
+/* 只看筛选面板：样式对齐「全人物总卷 · 江南群英」星图（节点 / 连线 / 分组卡片 / 悬停操作区） */
 .only-panel{margin:12px 0 0;padding:8px 14px;border:1px solid rgba(83,64,39,.22);border-radius:10px;background:rgba(255,253,247,.9);font-family:var(--font-sans);box-shadow:0 6px 18px rgba(60,45,25,.06)}
 .only-panel[hidden]{display:none}
-.only-panel-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.only-panel-title{font-size:12px;color:var(--ink2);font-weight:700;letter-spacing:.02em}
-.only-panel-toggle{height:26px;padding:0 11px;border-radius:999px;border:1px solid rgba(83,64,39,.28);background:#fffdf7;color:var(--ink2);font-size:11.5px;font-family:var(--font-sans);cursor:pointer;white-space:nowrap}
+.only-panel-head{display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.only-panel-title{flex:0 0 auto;font-size:12px;color:var(--ink2);font-weight:700;letter-spacing:.02em}
+.only-focus-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--ink2);font-family:var(--font-sans);letter-spacing:.01em;padding:0 8px}
+.only-panel-toggle{margin-left:auto;height:26px;padding:0 11px;border-radius:999px;border:1px solid rgba(83,64,39,.28);background:#fffdf7;color:var(--ink2);font-size:11.5px;font-family:var(--font-sans);cursor:pointer;white-space:nowrap}
 .only-panel-toggle:hover{border-color:var(--cinnabar);color:var(--cinnabar);background:#fbe9df}
-.only-panel-body{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(83,64,39,.18);max-height:44vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.only-panel-body{margin-top:8px;padding:8px 24px 6px;border-top:1px dashed rgba(83,64,39,.18);max-height:44vh;overflow-y:auto;display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:12px 16px}
 .only-panel-body[hidden]{display:none}
-.only-group-head{display:flex;align-items:center;gap:5px;font-family:var(--font-serif);font-size:12px;font-weight:700;color:var(--ink);margin-bottom:5px}
-.only-group-head .ov-dot{margin-right:0}
-.only-group-head em{font-style:normal;font-family:var(--font-sans);font-size:10.5px;font-weight:400;color:var(--muted);margin-left:2px}
-.only-people{display:flex;flex-wrap:wrap;gap:8px 10px}
-.only-person{display:flex;flex-direction:column;align-items:center;gap:3px;width:52px;border:0;background:transparent;padding:2px 0;border-radius:6px;cursor:pointer}
-.only-person:hover{background:rgba(165,62,47,.07)}
-.only-avatar{display:block;width:40px;height:40px;border-radius:50%;overflow:hidden;border:1px solid rgba(83,64,39,.24);background:#f3eee2;box-shadow:0 2px 5px rgba(60,45,25,.12)}
-.only-avatar img{width:100%;height:100%;object-fit:cover;display:block}
-.only-name{font-size:10.5px;line-height:1.3;color:var(--ink2);max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.only-empty{margin:4px 0 2px;font-size:11.5px;color:var(--muted)}
-/* 只看筛选面板：匹配者高亮（彩色 + 金环），不符合者淡化 */
-.only-avatar{box-sizing:border-box}
-.only-person.is-off{opacity:.42}
-.only-person.is-off .only-avatar{filter:grayscale(1);border-color:rgba(83,64,39,.16);box-shadow:none;background:#f7f3ea}
-.only-person.is-off .only-name{color:var(--muted)}
-.only-person.is-on .only-avatar{border:2px solid var(--gold);box-shadow:0 0 0 2px rgba(162,119,47,.16),0 3px 7px rgba(120,85,35,.18)}
-.only-person.is-on .only-name{color:#7a571d;font-weight:700}
-/* 只看筛选面板：关系线与入住/拥有操作按钮 */
-.only-group{position:relative}
-.only-group-head{position:relative;z-index:1}
+/* 分组卡片 + 群标题：与星图 .map-cluster / .map-cluster-label 一致 */
+.only-group{position:relative;flex:0 0 auto;padding:7px 10px 9px;border:1px solid color-mix(in srgb,var(--cc,#8a7a5c) 34%,transparent);background:color-mix(in srgb,var(--cc,#8a7a5c) 6%,#fffdf7);border-radius:8px}
+.only-group-head{position:relative;z-index:1;font-family:var(--font-serif);font-size:10.5px;font-weight:700;color:var(--cc,#8a7a5c);letter-spacing:.03em;white-space:nowrap;line-height:1.3;margin-bottom:5px}
+.only-group-head em{font-style:normal;font-weight:400;font-size:9px;color:var(--muted);margin-left:4px;font-family:var(--font-sans)}
+.only-people{display:grid;grid-template-columns:repeat(var(--only-cols,4),52px);column-gap:6px;row-gap:8px;justify-content:start}
+/* 关系连线：与星图 .map-edge 同一套粗细 / 虚线 / 透明度 */
 .only-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
-.only-edge{stroke:var(--ink);stroke-width:1;stroke-opacity:.3;fill:none;pointer-events:stroke}
-.only-edge.edge-legend{stroke:var(--gold);stroke-dasharray:4 3;stroke-opacity:.55}
-.only-edge.edge-game{stroke:var(--cinnabar);stroke-dasharray:2 3;stroke-opacity:.5}
-.only-edge.edge-theme{stroke:#5f7f77;stroke-dasharray:6 3 2 3;stroke-opacity:.5}
-.only-person{width:100px;padding:3px 0 5px;cursor:default}
-.only-person-open{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;padding:0;cursor:pointer;width:100%}
-.only-person.is-off{opacity:1}
-.only-person.is-off .only-person-open{opacity:.42}
-.only-name{max-width:96px}
-.only-acts{display:flex;gap:3px;justify-content:center;margin-top:1px}
-.only-act{height:17px;line-height:15px;padding:0 5px;border-radius:999px;border:1px solid rgba(83,64,39,.24);background:#fffdf7;font-size:9.5px;font-family:var(--font-sans);color:var(--ink2);cursor:pointer;white-space:nowrap}
-.only-act-lived{border-color:rgba(165,62,47,.45);color:var(--cinnabar)}
-.only-act-lived:hover{background:var(--cinnabar);color:#fff8ec}
-.only-act-lived.is-on{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff8ec}
-.only-act-owned{border-color:rgba(162,119,47,.5);color:#8a6122}
-.only-act-owned:hover{background:var(--gold);border-color:var(--gold);color:#fff8ec}
-.only-act-owned.is-on{background:var(--gold);border-color:var(--gold);color:#fff8ec}
-/* 只看筛选面板：操作按钮改为鼠标悬停/聚焦时才显示（参考星图节点样式） */
-.only-person{width:52px;padding:2px 0 3px;cursor:default;z-index:1}
+.only-edge{stroke:var(--ink);stroke-width:.8;stroke-opacity:1;opacity:.24;fill:none;pointer-events:stroke}
+.only-edge.edge-history{stroke:var(--ink);opacity:.32}
+.only-edge.edge-legend{stroke:var(--gold);stroke-dasharray:3 2;opacity:.34}
+.only-edge.edge-game{stroke:var(--cinnabar);stroke-dasharray:2 2;opacity:.24}
+.only-edge.edge-theme{stroke:#5f7f77;stroke-dasharray:3 2;opacity:.3}
+.only-panel:not(.has-focus) .only-edge:not(.is-on-edge){opacity:.06}
+/* 节点：与星图 .map-node / .map-art / .map-name 一致（38px 圆形立绘、衬线姓名、金环已拥有、✓ 已入住角标） */
+.only-person{position:relative;width:52px;padding:0;margin:0;display:flex;flex-direction:column;align-items:center;z-index:1;background:transparent;transition:opacity .15s ease}
 .only-person:hover,.only-person:focus-within{z-index:9}
-.only-name{max-width:52px}
+.only-person-open{display:flex;flex-direction:column;align-items:center;border:0;background:transparent;padding:0;margin:0;width:52px;color:inherit;font-family:inherit;cursor:pointer}
+.only-avatar{position:relative;display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fffdf7;border:1px solid rgba(83,64,39,.28);box-shadow:0 1px 2px rgba(60,45,25,.12);overflow:hidden;box-sizing:border-box;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.only-avatar img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.only-name{display:block;font-size:11px;line-height:1.25;margin-top:1px;max-width:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-family:var(--font-serif);letter-spacing:-.02em}
+.only-person.is-owned .only-avatar{border-color:var(--gold);box-shadow:0 0 0 2px rgba(162,119,47,.3)}
+.only-person.is-owned .only-name{color:#7a571d;font-weight:700}
+.only-person.is-lived .only-avatar::after{content:"✓";position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:var(--cinnabar);color:#fff7e8;font-size:8px;line-height:12px;text-align:center;border:1px solid #fffdf7;font-family:var(--font-sans);font-weight:700}
+.only-person.is-off{opacity:.14}
+.only-person.is-off .only-person-open{filter:grayscale(1)}
+/* 悬停聚焦：与星图 hover/focus 一致（悬停者放大+朱砂描边，相关者金环，其余淡出） */
+.only-panel.has-focus .only-person:not(.is-focus):not(.is-hot){opacity:.28}
+.only-panel.has-focus .only-person.is-focus,.only-panel.has-focus .only-person.is-hot{opacity:1}
+.only-panel.has-focus .only-person.is-focus .only-avatar{transform:translateY(-2px) scale(1.12);box-shadow:0 4px 8px rgba(165,62,47,.35);border-color:var(--cinnabar)}
+.only-panel.has-focus .only-person.is-focus .only-name{color:var(--cinnabar);font-weight:700}
+.only-panel.has-focus .only-person.is-hot .only-avatar{border-color:var(--gold);box-shadow:0 0 0 2px rgba(162,119,47,.28)}
+.only-panel.has-focus .only-person.is-hot .only-name{font-weight:700}
+.only-panel.has-focus .only-edge{opacity:.25}
+.only-panel.has-focus .only-edge:not(.is-lit){opacity:.035}
+.only-panel.has-focus .only-edge.is-lit{opacity:1;stroke-width:1.8}
+.only-panel.has-focus .only-edge.is-lit.edge-history{stroke:var(--ink)}
+.only-panel.has-focus .only-edge.is-lit.edge-legend{stroke:var(--gold)}
+.only-panel.has-focus .only-edge.is-lit.edge-game{stroke:var(--cinnabar)}
+/* 悬停操作区：与星图 .map-actions 一致（白底描边胶囊，已标记改成「✓ 取消入住 / ✓ 取消拥有」） */
 .only-acts{position:absolute;left:50%;bottom:calc(100% - 2px);transform:translateX(-50%);display:none;gap:3px;z-index:10;white-space:nowrap;margin:0;justify-content:center}
 .only-person:hover .only-acts,.only-person:focus-within .only-acts{display:flex}
-.only-act{height:20px;line-height:18px;padding:0 6px;border-radius:999px;border:1px solid rgba(83,64,39,.28);background:#fffdf7;font-size:10px;font-family:var(--font-sans);cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px rgba(45,32,16,.16)}
-.only-act-lived{border-color:var(--cinnabar);color:var(--cinnabar)}
+.only-act{flex:0 0 auto;height:20px;line-height:18px;font-size:10px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;background:#fffdf7;font-family:var(--font-sans);white-space:nowrap;cursor:pointer}
+.only-act-lived{border:1px solid var(--cinnabar);color:var(--cinnabar)}
 .only-act-lived:hover{background:var(--cinnabar);color:#fff8ec}
-.only-act-lived.is-on{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff8ec}
-.only-act-owned{border-color:var(--gold);color:#8a6122}
+.only-act-owned{border:1px solid var(--gold);color:var(--gold)}
 .only-act-owned:hover{background:var(--gold);color:#fff8ec}
-.only-act-owned.is-on{background:var(--gold);border-color:var(--gold);color:#fff8ec}
+.only-empty{margin:4px 0 2px;font-size:11.5px;color:var(--muted)}
 @media (hover:none){.only-acts{display:flex;bottom:100%}}
-
-.only-person{position:relative}
-/* 只看筛选面板：关系群头像块改为近似正方形网格（列数按人数自动取 √n 向上取整） */
-.only-people{display:grid;grid-template-columns:repeat(var(--only-cols,4),52px);column-gap:6px;row-gap:8px;justify-content:start}
-
-/* 只看筛选面板：关系群方块本身也横向流式排列，利用整行宽度 */
-.only-panel-body{flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:14px 24px}
-.only-group{flex:0 0 auto}
-
-/* 只看筛选面板：给悬停按钮留出左右空间，避免最左/最右一列按钮被滚动区裁掉 */
-.only-panel-body{padding-left:24px;padding-right:24px}
-/* 只看筛选面板：每个关系群用圆角淡彩卡片框起来（参考星图分组卡片） */
-.only-group{padding:7px 10px 9px;border:1px solid color-mix(in srgb,var(--cc,#8a7a5c) 34%,transparent);background:color-mix(in srgb,var(--cc,#8a7a5c) 6%,#fffdf7);border-radius:8px}
-.only-group-head{color:color-mix(in srgb,var(--cc,#8a7a5c) 72%,var(--ink))}
-.only-panel-body{gap:12px 16px}
-/* 只看筛选面板：悬停聚焦（参考全人物总卷「江南群英」星图：只显示与悬停者相关的人物与连线） */
-.only-panel.has-focus .only-person:not(.is-focus):not(.is-hot){opacity:.14}
-.only-panel.has-focus .only-person.is-focus .only-person-open,.only-panel.has-focus .only-person.is-hot .only-person-open{opacity:1}
-.only-panel.has-focus .only-person.is-focus .only-avatar,.only-panel.has-focus .only-person.is-hot .only-avatar{filter:none}
-.only-panel.has-focus .only-person.is-focus .only-name,.only-panel.has-focus .only-person.is-hot .only-name{color:var(--ink);font-weight:700}
-.only-panel.has-focus .only-edge:not(.is-lit){opacity:.06}
-.only-panel.has-focus .only-edge.is-lit{stroke-width:1.8;stroke-opacity:.95}
-.only-elabel{opacity:0;font-size:9.5px;font-family:var(--font-serif);font-weight:700;fill:var(--ink2);letter-spacing:.02em;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#fffdf7;stroke-width:3px;stroke-linejoin:round}
-.only-elabel.is-lit{opacity:1}
-.only-elabel.edge-legend{fill:#8a6122}
-.only-elabel.edge-game{fill:#9c3829}
-.only-elabel.edge-theme{fill:#4c6b63}
-/* 只看筛选面板：聚焦时关系名显示在标题行右侧，不再压在头像/姓名上 */
-.only-panel-head{flex-wrap:nowrap}
-.only-panel-title{flex:0 0 auto}
-.only-focus-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--ink2);font-family:var(--font-sans);letter-spacing:.01em;padding:0 8px}

@@ -101,3 +101,14 @@
 - 问题：聚焦时画在连线中点的 `.only-elabel` 标签在 52px 紧凑网格里会压在下方人物姓名上（如「董其昌/鹿溪隐/董夫人」被「游戏羁绊」盖住）。
 - 修法：不再在画布上生成 `.only-elabel` 文字；关系名改显示在面板标题行右侧新增的 `#onlyFocusNote`（`.only-focus-note` 单行省略、title 显示全文）：`setOnlyFocus()` 拼出 `${name} 的关系：邻居（关系名）、…`，无同城关系时显示 `${name}：本府暂无直接关系`；`clearOnlyFocus()` 清空；`renderOnlyPanel()` 重绘后调用 `clearOnlyFocus()` 防止 DOM 重建后残留 `has-focus` 把所有人物淡化。连线本身的 `<title>` 保留（悬停连线仍可看单条关系）。
 - 浏览器验证：悬停董其昌 → 标题行显示「董其昌 的关系：董夫人（夫妻）、计成（游戏羁绊）、鹿溪隐（游戏羁绊）、袁可立（游戏羁绊）」（一行内不溢出）；`.only-elabel` 与 svg text 数量为 0；`is-hot`=鹿溪隐/董夫人/袁可立/计成，4 条连线 `is-lit`，其余人物/连线淡出。
+
+## 追加：样式全面对齐「江南群英」星图（2026-12-29，用户：「两边的样式不统一，请参考全人物总卷“江南群英”把样式统一一下」）
+
+把只看筛选面板的 CSS（原多轮追加的 `.only-*` 规则）整体重写为一套对齐星图 `.map-*` 的样式：
+- **节点**：`.only-person` 52px 宽；`.only-avatar` 38px 圆形（border 1px rgba(83,64,39,.28)、bg #fffdf7、box-shadow 0 1px 2px、img object-fit: contain）；`.only-name` 11px 衬线、margin-top 1px、letter-spacing -.02em、color ink。
+- **状态类改用星图口径**：`renderOnlyPanel` 输出 `is-lived` / `is-owned` / `is-stay`（真实标记，而非筛选匹配）与 `is-off`（不符合当前只看筛选）。`.is-owned` → 金色描边 + `box-shadow 0 0 0 2px rgba(162,119,47,.3)`，姓名 #7a571d 加粗；`.is-lived` → 头像右下角 13px 朱砂 ✓ 圆点（`::after`，同 `.map-node.is-lived .map-art::after`）；`.is-off` → 人物整体 opacity .14、头像/姓名 `grayscale(1)`。
+- **悬停聚焦**：悬停者 `.is-focus` → 头像 `translateY(-2px) scale(1.12)` + 朱砂描边投影，姓名朱砂加粗；相关者 `.is-hot` → 金环（0 0 0 2px rgba(162,119,47,.28)）、姓名加粗；其余 `opacity:.28`；相关连线 `opacity:1; stroke-width:1.8`，无关连线 `.035`。
+- **连线**：默认 `.8px` 宽、history .32 / legend 3 2 虚线 .34 / game 2 2 虚线 .24（同 `.map-edge`）；每条线按两端是否都符合筛选加 `is-on-edge`，非聚焦时只保留匹配者之间的线（.is-on-edge），其余 `.06`。
+- **分组卡片/标题**：卡片边框 34% 透明、底色 6% 混纸色、圆角 8（同 `.map-cluster`）；群标题改为星图分组标题样式（10.5px 衬线加粗、纯 `--cc` 色、letter-spacing .03em、无圆点），人数 `<em>` 9px 灰 sans、margin-left 4px。
+- **悬停操作按钮**：文案与星图 `.map-actions` 一致 —— `＋ 入住` / `✓ 取消入住`、`＋ 拥有` / `✓ 取消拥有`；白底 + 1px 描边胶囊（朱砂 / 金），hover 才填充实色；移除此前常驻的 `.is-on` 填充样式；位置仍在人物上方、悬停/聚焦时显示。
+- 浏览器验证（应天府 只看已拥有）：头像 38×38、img contain、已拥有金环与 #7a571d 姓名、已入住 ✓ 角标、未匹配 opacity .14 + grayscale；群标题 10.5px 衬线 `rgb(181,83,60)`；默认边 .8px/`.32`，非 on 边 .06；悬停白居易 → 头像 `matrix(1.12…-2)` + 朱砂描边、姓名朱砂加粗、相关苏轼金环、无关 opacity .28、lit 边 1 / 非 lit .035、按钮白底描边「✓ 取消入住」「✓ 取消拥有」；标题行关系说明正常。
