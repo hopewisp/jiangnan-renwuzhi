@@ -28,6 +28,14 @@
 - 使用说明「排序」条改为：受顺序影响的规则可拖动右侧手柄调整优先级（越靠上越优先）；「必选与硬性条件」不受顺序影响，没有拖动柄。
 - 测试：新增 `reorderOrderedRules` 的拖动重排断言（硬性槽位不变、可拖到末尾/最前、硬性规则拒绝拖动）。
 
+## 追加：两组规则改为顶部 Tab 切换（2026-12-28）
+
+- 规则弹窗顶部（标题下方）新增 Tab 栏 `.rules-tabs`（`role=tablist`，始终吸附在顶部）：`必选与硬性条件` / `按优先级依次比较` 两个按钮 `.rules-tab[data-rules-tab]`，由 `state.rulesTab`（默认 `'hard'`，仅内存不持久化）控制；点击切换后 `renderRules()` 重绘并把 `#rulesBody` 滚回顶部。
+- 两组内容分别包在 `.rules-panel[data-rules-panel]` 中，非当前 Tab 的 panel 设 `hidden`；面板内只保留一行提示 `.rules-panel-hint`（硬性：勾选即生效，不受排序影响；有序：可拖动右侧手柄调整顺序，从上到下依次比较），不再重复分区标题。
+- `.rules-box` 增加 `rules-tabbed` 类，标题不再 sticky（Tab 栏成为顶部吸附条）；底部操作区（预设 / 状态 / 按钮 / 使用说明）仍固定在底部。
+- 切换 Tab、勾选复选框、点预设、拖动排序都不会丢失当前 Tab；拖动排序仍只在 `.rules-ordered` 内生效。
+- 浏览器验证：默认显示硬性 Tab（有序 panel hidden）、点有序 Tab 切换、有序 Tab 内切换复选框/拖动 relation→specialty 前 Tab 保持、硬性区 0 个拖动柄 / 有序区 7 个、底部按钮始终可见。
+
 ## 测试
 
 - 新增：`RULE_HARD_IDS` 固定为 5 项；`orderedRuleIds()` 在三套预设下的顺序（default：quota→dev→balance→statue→specialty→relation→history；early：relation 在 specialty 前；mid：relation 在 balance 前）；硬性 + 有序无重叠且合计 12 条规则。

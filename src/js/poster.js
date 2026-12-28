@@ -149,6 +149,7 @@ const state = {
   drawer: null,
   collapsed: new Set(),
   rulesOpen: false,
+  rulesTab: 'hard',
   dataOpen: false,
   buildingOpen: false,
   overviewOpen: false,
@@ -2381,15 +2382,32 @@ function buildRulesHTML() {
   RULE_HARD_IDS.filter(id => items[id]).forEach(id => hardList.appendChild(setupItem(id, null)));
   orderedIds.forEach((id, idx) => list.appendChild(setupItem(id, idx + 1)));
   list.className = 'rules-list rules-ordered';
-  const groupLabel = (title, sub) => {
-    const el = document.createElement('div');
-    el.className = 'rules-group-label';
-    el.innerHTML = `${title}<span>${sub}</span>`;
-    return el;
+  // 两个分区做成顶部 Tab 切换，一次只看一组（分区标题即 Tab，面板内只留一行说明）
+  const tabKey = state.rulesTab === 'ordered' ? 'ordered' : 'hard';
+  const makePanel = (key, hint) => {
+    const panel = document.createElement('div');
+    panel.className = 'rules-panel';
+    panel.dataset.rulesPanel = key;
+    const hintEl = document.createElement('div');
+    hintEl.className = 'rules-panel-hint';
+    hintEl.textContent = hint;
+    panel.appendChild(hintEl);
+    if (tabKey !== key) panel.hidden = true;
+    return panel;
   };
-  list.parentNode.insertBefore(groupLabel('必选与硬性条件', '勾选即生效，不受排序影响'), list);
-  list.parentNode.insertBefore(hardList, list);
-  list.parentNode.insertBefore(groupLabel('按优先级依次比较', '顺序由预设固定，从上到下依次比较'), list);
+  const hardPanel = makePanel('hard', '勾选即生效，不受排序影响');
+  hardPanel.appendChild(hardList);
+  const orderedPanel = makePanel('ordered', '可拖动右侧手柄调整顺序，从上到下依次比较');
+  const tabs = document.createElement('div');
+  tabs.className = 'rules-tabs';
+  tabs.setAttribute('role', 'tablist');
+  tabs.innerHTML = [['hard', '必选与硬性条件'], ['ordered', '按优先级依次比较']].map(([key, label]) =>
+    `<button type="button" class="rules-tab${tabKey === key ? ' is-active' : ''}" role="tab" aria-selected="${tabKey === key}" data-rules-tab="${key}">${label}</button>`).join('');
+  box.className = 'rules-box rules-tabbed';
+  box.insertBefore(tabs, list);
+  box.insertBefore(hardPanel, list);
+  box.insertBefore(orderedPanel, list);
+  orderedPanel.appendChild(list);
   const status = computeRulesStatusText();
   const presetNow = presetDraftName();
   const presetCls = id => `preset-btn${presetNow === id ? ' is-active' : ''}`;
@@ -3015,6 +3033,18 @@ function setStay(name, destId) {
 }
 
 document.addEventListener('click', ev => {
+  // 规则分组 tab：必选与硬性条件 / 按优先级依次比较
+  const rulesTabBtn = ev.target.closest('[data-rules-tab]');
+  if (rulesTabBtn) {
+    const tab = rulesTabBtn.dataset.rulesTab;
+    if ((tab === 'hard' || tab === 'ordered') && tab !== state.rulesTab) {
+      state.rulesTab = tab;
+      renderRules();
+      const rb = $('#rulesBody');
+      if (rb) rb.scrollTop = 0;
+    }
+    return;
+  }
   // 工具弹层：点弹层外面收起（点按钮本身单独处理）
   if (!ev.target.closest('.tools-wrap')) closeToolsPop();
   if (ev.target.closest('#toolsBtn')) { toggleToolsPop(); return; }
