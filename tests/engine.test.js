@@ -546,3 +546,20 @@ test('天赋按条拆分：只有一个前提条件时合并成一行（含带�
     assert.match(html, /talent-idx/, `${n} 有多个前提条件，应分条显示`);
   });
 });
+
+test('未凑满按草稿实时预估：改了配额还没应用也能提示', () => {
+  const app = loadApp().app;
+  app.state.ruleChecked.quota = true;
+  app.state.quotas = { yingtian: { 制作: 8 }, songjiang: { 理财: 99 } };
+  applyLike(app);
+  assert.match(app.quotaPanelWarnText(), /未凑满：松江 理财 \d+\/99/);
+  // 草稿改动（未应用）：加一格凑不满的「徽州 制作 70」
+  app.state.quotas = { yingtian: { 制作: 8 }, songjiang: { 理财: 99 }, huizhou: { 制作: 70 } };
+  assert.equal(app.rulesDraftDirty(), true);
+  const warn = app.quotaPanelWarnText();
+  assert.match(warn, /徽州 制作 \d+\/70/);
+  assert.match(warn, /松江 理财 \d+\/99/);
+  // 草稿改成能凑满的（应天默认已有 15 个制作 ≥ 8）：未凑满消失
+  app.state.quotas = { yingtian: { 制作: 8 } };
+  assert.doesNotMatch(app.quotaPanelWarnText(), /未凑满/);
+});

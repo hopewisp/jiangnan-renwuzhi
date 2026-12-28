@@ -1998,14 +1998,21 @@ function quotaDraftWarnText() {
   });
   return lines.join(' ');
 }
-// 规则面板里的配额提示：填写时的矛盾 + 已应用且草稿未改动时的实际差异
+// 规则面板里的配额提示：填写时的矛盾 + 未凑满。未改动草稿时直接用已应用的结果；改了草稿就按当前填写的值预估一次重排
 function quotaPanelWarnText() {
   if (!quotaEnabled(state.ruleChecked)) return '';
   const parts = [];
   const draft = quotaDraftWarnText();
   if (draft) parts.push(draft);
-  if (state.rulesApplied && !rulesDraftDirty()) parts.push(quotaIssueText(effectiveQuotas(state.appliedQuotas, state.appliedChecked), customEightVols));
-  return parts.filter(Boolean).join(' ');
+  const effDraft = effectiveQuotas(state.quotas, state.ruleChecked);
+  if (Object.keys(effDraft).length) {
+    const clean = state.rulesApplied && !rulesDraftDirty();
+    const issues = clean
+      ? quotaIssueText(effectiveQuotas(state.appliedQuotas, state.appliedChecked), customEightVols)
+      : quotaIssueText(effDraft, buildCustomEightVolumes(computeRuleAssignment()));
+    if (issues) parts.push(issues);
+  }
+  return parts.join(' ');
 }
 function computeRulesStatusText() {
   const appliedBase = state.rulesApplied && state.appliedOrder ? isCuratedRuleset(state.appliedOrder, state.appliedChecked) : false;
@@ -2143,6 +2150,11 @@ function setQuotaDraft(cid, cat, raw) {
   if (Object.keys(row).length) state.quotas[cid] = row; else delete state.quotas[cid];
   return ok ? n : null;
 }
+let quotaWarnTimer = 0;
+function refreshQuotaWarn() {
+  const warn = $('#quotaWarn');
+  if (warn) warn.textContent = quotaPanelWarnText();
+}
 // 输入时只刷新合计与提示，不整体重绘，避免输入框失焦
 function refreshQuotaPanel() {
   EIGHT_CITY_IDS.forEach(cid => {
@@ -2154,8 +2166,9 @@ function refreshQuotaPanel() {
     cell.className = fresh.className;
     cell.textContent = fresh.textContent;
   });
-  const warn = $('#quotaWarn');
-  if (warn) warn.textContent = quotaPanelWarnText();
+  // 「未凑满」要按草稿预估一次重排：稍等输入停顿再算，连续输入时不卡
+  clearTimeout(quotaWarnTimer);
+  quotaWarnTimer = setTimeout(refreshQuotaWarn, 120);
   refreshRulesStatusLine();
 }
 function capWarnText() {
