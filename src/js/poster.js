@@ -525,6 +525,8 @@ function activeOnlyKeys() {
   return keys;
 }
 const ONLY_KEY_LABEL = {lived: '只看已入住', owned: '只看已拥有', stay: '只看暂住'};
+// 关系群卡片配色（与全人物总卷星图的分组卡片同一思路：柔和的墨彩轮换）
+const ONLY_GROUP_COLORS = ['#b5533c', '#3f7f86', '#b28a3e', '#8a4f6b', '#5f8a5a', '#4c6b8a'];
 // 八府分卷 / 其他地点页：只取当前选中的地点，按该地点的关系群分组；每组列出全部人物并标记是否符合只看筛选
 function onlyFilterData() {
   const active = activeOnlyKeys();
@@ -543,7 +545,7 @@ function onlyFilterData() {
     const onCount = people.filter(p => p.on).length;
     matched += onCount;
     total += people.length;
-    groups.push({ label, people, onCount, total: people.length });
+    groups.push({ label, color: ONLY_GROUP_COLORS[groups.length % ONLY_GROUP_COLORS.length], people, onCount, total: people.length });
   };
   (city.sections || []).forEach(sec => addGroup(sec.label, sec.members));
   if (info.inNames.length) addGroup('暂住人物', info.inNames);
@@ -563,8 +565,8 @@ function renderOnlyPanel() {
   if (!state.onlyPanelSeen) { state.onlyPanelSeen = true; state.onlyPanelOpen = true; }
   const open = !!state.onlyPanelOpen;
   const body = data.groups.length
-    ? data.groups.map(g => `<div class="only-group">
-        <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(data.city.color || '#8a7a5c')}"></i>${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
+    ? data.groups.map(g => `<div class="only-group" style="--cc:${esc(g.color)}">
+        <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(g.color)}"></i>${esc(g.label)}<em>${g.onCount} / ${g.total} 人</em></div>
         <div class="only-people" style="--only-cols:${Math.max(1, Math.ceil(Math.sqrt(g.total)))}">${g.people.map(p => {
           const nd = NODES[p.name] || {};
           const isLived = state.lived.has(p.name);

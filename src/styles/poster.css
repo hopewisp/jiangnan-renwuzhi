@@ -846,3 +846,7 @@ img{max-width:100%}
 
 /* 只看筛选面板：给悬停按钮留出左右空间，避免最左/最右一列按钮被滚动区裁掉 */
 .only-panel-body{padding-left:24px;padding-right:24px}
+/* 只看筛选面板：每个关系群用圆角淡彩卡片框起来（参考星图分组卡片） */
+.only-group{padding:7px 10px 9px;border:1px solid color-mix(in srgb,var(--cc,#8a7a5c) 34%,transparent);background:color-mix(in srgb,var(--cc,#8a7a5c) 6%,#fffdf7);border-radius:8px}
+.only-group-head{color:color-mix(in srgb,var(--cc,#8a7a5c) 72%,var(--ink))}
+.only-panel-body{gap:12px 16px}

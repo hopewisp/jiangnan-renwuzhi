@@ -75,3 +75,12 @@
 - 问题：悬停按钮以 52px 单元格为中心、宽约 97px，最左一列（如白居易）的按钮左缘会超出 `.only-panel-body`（`overflow-y:auto` 形成裁剪），显示被切掉一半。
 - 修法：`.only-panel-body{padding-left:24px;padding-right:24px}`，给每行最左/最右单元格的悬停按钮各留出约 22px 余量（同时组块右侧仍落在面板内）。
 - 验证：白居易（最左列）悬停时按钮区 36–133 vs body 35–1230（左缘在滚动区内部）；杨婳（首行最右组）悬停时按钮区 1107–1197，右缘 1197 ≤ 1230；两侧按钮完整显示。
+
+## 追加：每个关系群加圆角淡彩卡片边框（2026-12-29，用户：「每个关系群，可以用边框圈起来吗？类似截图这种样式」）
+
+- `ONLY_GROUP_COLORS = ['#b5533c','#3f7f86','#b28a3e','#8a4f6b','#5f8a5a','#4c6b8a']`，`onlyFilterData()` 按组顺序轮换赋给每组 `color`；`renderOnlyPanel()` 在 `.only-group` 上输出 `style="--cc:${color}"`，组头圆点也改用该色。
+- CSS（参考星图 `.map-cluster`）：
+  `.only-group{padding:7px 10px 9px;border:1px solid color-mix(in srgb,var(--cc,#8a7a5c) 34%,transparent);background:color-mix(in srgb,var(--cc,#8a7a5c) 6%,#fffdf7);border-radius:8px}`；
+  `.only-group-head{color:color-mix(in srgb,var(--cc,#8a7a5c) 72%,var(--ink))}`；群间距 `gap:12px 16px`。
+- 卡片 padding 使首列悬停按钮左缘内移（白居易按钮区左 47 ≥ 滚动区左 35），仍完整显示；关系线按含 padding 后的头像 rect 重算，28 条连线正常。
+- 浏览器验证：前四组 `--cc` 依次为 #b5533c / #3f7f86 / #b28a3e / #8a4f6b，边框为同色 34% 透明、底色为同色 6% 混纸色、圆角 8px，标题与圆点同色；组宽约 190px（7 人）、157px（3 人）。
