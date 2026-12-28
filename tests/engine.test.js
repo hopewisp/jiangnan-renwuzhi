@@ -824,8 +824,9 @@ test('规则分组：不受排序影响的规则统一放「必选与硬性条�
   const all = app.RULE_HARD_IDS.concat(app.orderedRuleIds());
   assert.equal(new Set(all).size, 12);
   assert.deepEqual(plain(all.slice().sort()), ['balance', 'building', 'caps', 'dev', 'history', 'owned', 'quota', 'relation', 'specialty', 'statue', 'unlocked', 'unique'].sort());
-  // 面板不再生成拖动排序手柄
-  assert.doesNotMatch(app.RULES_HTML, /data-rule-drag/);
+  // 拖动排序只用于有序规则：硬性规则不能被拖动重排
+  assert.equal(app.reorderOrderedRules('unlocked', 'statue', true), false);
+  assert.equal(app.reorderOrderedRules('unique', 'statue', true), false);
 });
 
 
@@ -873,4 +874,23 @@ test('限定分配州府：勾选后只在勾选的地点分配，取消勾选�
   assert.deepEqual(plain(legacy.state.unlockedCities), plain(legacy.PREF_CITY_IDS));
   assert.equal(legacy.presetDraftName(), 'default');
   assert.equal(legacy.isCuratedRuleset(legacy.state.ruleOrder, legacy.state.ruleChecked), true);
+});
+
+test('有序规则可拖动排序：只调整有序规则的相对顺序，硬性条件槽位不动', () => {
+  const app = loadApp().app;
+  const before = plain(app.state.ruleOrder);
+  // 默认有序：quota, dev, balance, statue, specialty, relation, history；把 relation 拖到 specialty 前
+  assert.equal(app.reorderOrderedRules('relation', 'specialty', true), true);
+  assert.deepEqual(plain(app.orderedRuleIds()), ['quota', 'dev', 'balance', 'statue', 'relation', 'specialty', 'history']);
+  // 硬性规则在 state.ruleOrder 里的槽位与相互顺序不变
+  const hardPos = o => o.map((id, i) => [id, i]).filter(([id]) => app.RULE_HARD_IDS.includes(id));
+  assert.deepEqual(plain(hardPos(app.state.ruleOrder)), plain(hardPos(before)));
+  assert.equal(app.presetDraftName(), null);
+  // 拖到末尾
+  app.applyPresetDraft('mid');
+  app.reorderOrderedRules('relation', null, false);
+  assert.deepEqual(plain(app.orderedRuleIds()), ['quota', 'dev', 'balance', 'statue', 'specialty', 'history', 'relation']);
+  // 拖到最前（放在 quota 前）
+  app.reorderOrderedRules('history', 'quota', true);
+  assert.deepEqual(plain(app.orderedRuleIds()), ['history', 'quota', 'dev', 'balance', 'statue', 'specialty', 'relation']);
 });

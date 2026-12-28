@@ -61,9 +61,24 @@ const MID_ORDER = ['unique','owned','unlocked','quota','building','dev','relatio
 const MID_CHECKED = {unique:true, owned:false, unlocked:true, caps:true, quota:true, building:true, rare:true, toushi:true, dev:false, balance:true, statue:true, specialty:true, relation:true, history:true};
 // 不受排序影响的规则：勾选即生效，面板上与必选的「唯一归属」一起集中在「必选与硬性条件」区
 const RULE_HARD_IDS = ['unique','owned','unlocked','building','caps'];
-// 其余规则按 state.ruleOrder 的固定顺序依次比较（排序由预设决定，不提供拖动）
+// 其余规则按 state.ruleOrder 的顺序依次比较（可在面板上拖动调整；硬性条件不参与排序）
 function orderedRuleIds() {
   return state.ruleOrder.filter(id => !RULE_HARD_IDS.includes(id));
+}
+// 拖拽排序：只调整有序规则的相对顺序并写回它们原来在 state.ruleOrder 里的槽位，硬性条件的位置不动
+function reorderOrderedRules(movedId, overId, before) {
+  if (!movedId || !state.ruleOrder.includes(movedId) || RULE_HARD_IDS.includes(movedId)) return false;
+  const seq = state.ruleOrder.filter(id => !RULE_HARD_IDS.includes(id) && id !== movedId);
+  let idx = seq.length;
+  if (overId && seq.includes(overId)) {
+    const oi = seq.indexOf(overId);
+    idx = before ? oi : oi + 1;
+  }
+  idx = Math.max(0, Math.min(idx, seq.length));
+  seq.splice(idx, 0, movedId);
+  let k = 0;
+  state.ruleOrder = state.ruleOrder.map(id => RULE_HARD_IDS.includes(id) ? id : seq[k++]);
+  return true;
 }
 function legacyRuleChecked(id, src, oldVer) {
   if (src && typeof src[id] === 'boolean') return src[id];
@@ -2350,9 +2365,16 @@ function buildRulesHTML() {
       ctrl.innerHTML = `<input type="checkbox" data-rule-check="${id}" aria-label="启用：${RULE_NAMES[id]}"${on ? ' checked' : ''}${id === 'unique' ? ' disabled title="必选基础约束：每人必须且只能归入一个州府"' : ''}>`;
       li.insertBefore(ctrl, li.firstChild);
     }
+    // 受顺序影响的规则保留右侧拖动柄；硬性条件（num == null）没有拖动柄
+    if (num != null) {
+      const move = document.createElement('span');
+      move.className = 'rule-move';
+      move.innerHTML = `<span class="rule-drag" draggable="true" data-rule-drag="${id}" title="按住拖动调整优先级" aria-label="拖动排序"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
+      li.appendChild(move);
+    }
     return li;
   };
-  // 重新组装：必选与硬性条件（固定顺序、不编号）+ 按优先级依次比较（按固定顺序编号）
+  // 重新组装：必选与硬性条件（固定顺序、不编号、不可拖动）+ 按优先级依次比较（可拖动排序、编号）
   while (list.firstChild) list.removeChild(list.firstChild);
   const hardList = document.createElement('ol');
   hardList.className = 'rules-list rules-hard';
@@ -2382,7 +2404,7 @@ function buildRulesHTML() {
     <details class="rules-more"><summary>使用说明</summary><div class="rules-tip"><ul>
         <li><b>必选</b>：规则「唯一归属」必选，其余规则按需勾选。</li>
         <li><b>硬性条件</b>（勾选即生效，不受排序影响）：仅按已拥有分配、限定分配州府、天赋建筑与特殊去重（建筑限定 / 稀有建筑 / 投食槽去重）、各府入住上限。</li>
-        <li><b>固定顺序</b>：其余规则按面板上的固定顺序（1 → N）依次比较；顺序由预设决定，不能拖动调整。</li>
+        <li><b>排序</b>：受顺序影响的规则可拖动右侧手柄调整优先级（越靠上越优先）；「必选与硬性条件」不受顺序影响，没有拖动柄。</li>
         <li><b>暂住</b>：暂住人物重排时固定在暂住地点，计入该府人数和配额名额。</li>
         <li><b>预设</b>：填入规则勾选、顺序与限定分配州府；已填的上限 / 配额数值保留（未勾选时不生效）；「恢复默认分配」才清空已填数值。</li>
         <li><b>全部不勾</b>：点「按当前规则重排」会自动切回「默认分配」预设并勾选其规则（清空已填上限 / 配额）；重排后重新打开本面板即可查看当前勾选。</li>
@@ -3261,6 +3283,58 @@ document.addEventListener('change', ev => {
     if (id && id !== 'unique') { state.ruleChecked[id] = ruleChk.checked; renderRules(); }
     return;
   }
+});
+
+// 规则拖拽排序：只作用于「按优先级依次比较」的规则，硬性条件不能拖
+let ruleDragState = null;
+function clearRuleDropMarks() {
+  document.querySelectorAll('#rulesBody .rule-item').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+}
+document.addEventListener('dragstart', ev => {
+  const handle = ev.target.closest('[data-rule-drag]');
+  if (!handle) return;
+  const id = handle.dataset.ruleDrag;
+  if (!id || RULE_HARD_IDS.includes(id)) { ev.preventDefault(); return; }
+  ruleDragState = {id, over: null, before: false};
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = 'move';
+    try { ev.dataTransfer.setData('text/plain', id); } catch (e) {}
+  }
+  const item = handle.closest('li.rule-item');
+  if (item) setTimeout(() => item.classList.add('is-dragging'), 0);
+});
+document.addEventListener('dragover', ev => {
+  if (!ruleDragState) return;
+  const list = ev.target.closest('#rulesBody .rules-ordered');
+  if (!list) return;
+  ev.preventDefault();
+  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+  clearRuleDropMarks();
+  const targetLi = ev.target.closest('li.rule-item');
+  if (targetLi && targetLi.dataset.rule !== ruleDragState.id && !RULE_HARD_IDS.includes(targetLi.dataset.rule)) {
+    const rect = targetLi.getBoundingClientRect();
+    const before = ev.clientY < rect.top + rect.height / 2;
+    ruleDragState.over = targetLi.dataset.rule;
+    ruleDragState.before = before;
+    targetLi.classList.add(before ? 'drop-before' : 'drop-after');
+  } else {
+    ruleDragState.over = null;
+  }
+});
+document.addEventListener('drop', ev => {
+  if (!ruleDragState) return;
+  const list = ev.target.closest('#rulesBody .rules-ordered');
+  if (!list) return;
+  ev.preventDefault();
+  const st = ruleDragState;
+  ruleDragState = null;
+  clearRuleDropMarks();
+  if (reorderOrderedRules(st.id, st.over, st.before)) renderRules();
+});
+document.addEventListener('dragend', () => {
+  ruleDragState = null;
+  clearRuleDropMarks();
+  document.querySelectorAll('#rulesBody .rule-item.is-dragging').forEach(el => el.classList.remove('is-dragging'));
 });
 
 // hover focus
