@@ -290,10 +290,6 @@ function saveStays() {
 function stayCityOf(name) {
   return state.mode === 'eight' ? (state.stays[name] || null) : null;
 }
-// 暂住在某府且会生效的人数：「仅按已拥有分配」勾选时，未拥有者的暂住不生效
-function staysInCity(cid, ownedOnly) {
-  return Object.keys(state.stays).filter(n => state.stays[n] === cid && NODES[n] && (!ownedOnly || state.owned.has(n))).length;
-}
 function effCityId(name) {
   return state.mode === 'eight' ? (state.stays[name] || CITY_OF[name]) : CITY_OF[name];
 }
@@ -532,7 +528,7 @@ function figureHTML(f, lived) {
       <span class="fig-art">
         <img src="${esc(imgSrc(n))}" alt="${esc(f.name)}" draggable="false">
       </span>
-      <span class="fig-name">${esc(f.name)}${tier ? `<i class="tier t-${esc(tier)}">${esc(tier)}</i>` : ''}${isStay ? '<i class="stay-tag" title="手动暂住：重排时固定在此府，占入住上限、不占配额名额">暂住</i>' : ''}</span>
+      <span class="fig-name">${esc(f.name)}${tier ? `<i class="tier t-${esc(tier)}">${esc(tier)}</i>` : ''}${isStay ? '<i class="stay-tag" title="手动暂住：重排时固定在此府，计入该府人数和配额名额">暂住</i>' : ''}</span>
       <span class="fig-cap">${esc(n.epithet || '')}</span>
     </button>
     <button class="lived-btn" type="button" data-lived="${esc(f.name)}" title="${isLived ? '点击取消入住' : '标记为已入住'}">${isLived ? '✓ 已入住' : '＋ 入住'}</button>
@@ -1056,7 +1052,7 @@ let RULES_HTML = `<div class="rules-box">
           <div class="cap-warn" id="capWarn"></div>
         </div>
       </li>
-      <li data-rule="quota"><i>4</i><b>天赋配额</b>：为各州府设定五类天赋至少要几个人；填了 N 的格子重排后至少 N 人，多出来的人不受限制，留空 = 不限。不足的名额由排在后面的规则决定谁来补；暂住的人物不占名额，另算。
+      <li data-rule="quota"><i>4</i><b>天赋配额</b>：为各州府设定五类天赋至少要几个人；填了 N 的格子重排后至少 N 人，多出来的人不受限制，留空 = 不限。不足的名额由排在后面的规则决定谁来补；暂住的人物计入所在府的名额。
         <div class="quota-panel">
           <table class="quota-table"><thead><tr><th>州府</th><th>农务</th><th>建造</th><th>制作</th><th>理财</th><th>探险</th><th>合计</th></tr></thead><tbody></tbody></table>
           <div class="cap-foot"><span class="cap-hint quota-hint"></span><button type="button" class="cap-clear" id="quotaClearBtn">清空配额</button></div>
@@ -1243,8 +1239,8 @@ function computeRuleAssignment() {
   Object.keys(NODES).forEach(name => {
     if (!canAssign(name)) return;
     capCounts[assignment[name]]++;
-    // 暂住的人占入住上限，但不占配额名额：配额只数按规则排进来的人
-    if (!fixedCity(name)) cellAdd(name, assignment[name], 1);
+    // 暂住的人计入该府人数和配额名额
+    cellAdd(name, assignment[name], 1);
   });
   const applyMove = (name, to) => {
     const from = assignment[name];
@@ -1947,13 +1943,12 @@ function capOverflowInfo(vols, caps) {
   });
   return out;
 }
-// 天赋配额的实际结果：各格实际人数与最少名额的差异。兼项的人按类别各计一次，与「天赋统计」一致；暂住的人不占名额，不计入
+// 天赋配额的实际结果：各格实际人数与最少名额的差异。兼项的人按类别各计一次，与「天赋统计」一致；暂住的人计入名额
 function quotaIssues(quotas, vols) {
   const actual = {};
   (vols || []).forEach(v => {
     actual[v.id] = {};
     v.figures.forEach(f => {
-      if (state.stays[f.name] === v.id) return;
       (NODES[f.name].cats || []).forEach(cat => {
         actual[v.id][cat] = (actual[v.id][cat] || 0) + 1;
       });
@@ -1976,25 +1971,19 @@ function quotaIssueText(quotas, vols) {
   const under = quotaIssues(quotas, vols).under;
   return under.length ? '未凑满：' + under.map(x => `${RULE_CITY_SHORT[x.cid]} ${x.label} ${x.actual}/${x.n}`).join('、') : '';
 }
-// 填写时就能看出的矛盾：某府配额合计（加上占着入住上限的暂住）超过入住上限
+// 填写时就能看出的矛盾：某府配额合计超过入住上限
 function quotaDraftWarnText() {
   if (!quotaEnabled(state.ruleChecked)) return '';
   const eff = cleanQuotas(state.quotas);
   if (!Object.keys(eff).length) return '';
   const lines = [];
   const capsOn = capsEnabled(state.ruleChecked);
-  const ownedOnly = !!state.ruleChecked.owned;
   EIGHT_CITY_IDS.forEach(cid => {
     const row = eff[cid];
     if (!row) return;
     const sum = STAT_ATTRS.reduce((s, [cat]) => s + (row[cat] || 0), 0);
     const cap = capsOn ? Number(state.cityCaps[cid]) : NaN;
-    const stays = staysInCity(cid, ownedOnly);
-    if (Number.isFinite(cap) && cap >= 1 && sum + stays > cap) {
-      lines.push(stays
-        ? `${RULE_CITY_SHORT[cid]}配额合计 ${sum} 人、暂住 ${stays} 人，共 ${sum + stays} 人，超过入住上限 ${cap} 人。`
-        : `${RULE_CITY_SHORT[cid]}配额合计 ${sum} 人，超过入住上限 ${cap} 人。`);
-    }
+    if (Number.isFinite(cap) && cap >= 1 && sum > cap) lines.push(`${RULE_CITY_SHORT[cid]}配额合计 ${sum} 人，超过入住上限 ${cap} 人。`);
   });
   return lines.join(' ');
 }
@@ -2122,7 +2111,7 @@ function buildRulesHTML() {
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
       <button type="button" class="rule-btn primary" id="rulesApplyBtn">按当前规则重排</button>
     </div>
-    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府，占入住上限但不占配额名额。</div>`;
+    <div class="rules-tip">规则 1 为必选基础；拖动右侧手柄调整顺序（越靠上优先级越高），勾选需要启用的规则后点「按当前规则重排」。注意：建筑限定 / 稀有建筑 / 已解锁州府 / 入住上限属于硬性条件，勾选即生效、不受排序影响；其余规则（含天赋配额）按当前顺序依次比较。暂住的人物重排时固定在暂住的府，计入该府人数和配额名额。</div>`;
   box.appendChild(actions);
   return box.outerHTML;
 }
@@ -2130,8 +2119,7 @@ function quotaRowSumHTML(cid) {
   const row = state.quotas[cid] || {};
   const sum = STAT_ATTRS.reduce((s, [cat]) => s + (row[cat] || 0), 0);
   const cap = capsEnabled(state.ruleChecked) ? Number(state.cityCaps[cid]) : NaN;
-  const stays = staysInCity(cid, !!state.ruleChecked.owned);
-  const over = sum > 0 && Number.isFinite(cap) && cap >= 1 && sum + stays > cap;
+  const over = sum > 0 && Number.isFinite(cap) && cap >= 1 && sum > cap;
   return `<td class="quota-sum${over ? ' is-over' : ''}" data-quota-sum="${cid}">${sum || ''}</td>`;
 }
 function quotaRowsHTML() {
@@ -2496,7 +2484,7 @@ function renderDrawer() {
       <button class="drawer-lived${lived ? ' is-lived' : ''}" type="button" data-lived="${esc(name)}">${lived ? '✓ 已入住本版图（点击取消）' : '＋ 标记为已入住'}</button>
       <button class="drawer-owned${state.owned.has(name) ? ' is-owned' : ''}" type="button" data-owned="${esc(name)}">${state.owned.has(name) ? '✓ 已拥有（点击取消）' : '＋ 标记为已拥有'}</button>
       ${state.mode === 'eight' && city ? `<div class="drawer-stay">
-        <div class="drawer-stay-head"><b>暂住州府</b><span>${stayCity ? `当前暂住 ${esc(stayCity.meta.name)}（原属 ${esc(city.meta.name)}）` : '按规则重排时固定在此府，占入住上限、不占配额名额'}</span></div>
+        <div class="drawer-stay-head"><b>暂住州府</b><span>${stayCity ? `当前暂住 ${esc(stayCity.meta.name)}（原属 ${esc(city.meta.name)}）` : '按规则重排时固定在此府，计入该府人数和配额名额'}</span></div>
         <div class="stay-select" data-stay-dropdown="${esc(name)}">
           <button type="button" class="stay-select-btn" data-stay-toggle="${esc(name)}" aria-haspopup="listbox" aria-expanded="false">
             <span class="stay-select-label">${esc(stayCity ? `暂住 ${stayCity.meta.name}` : `不暂住（原府：${city.meta.name}）`)}</span>

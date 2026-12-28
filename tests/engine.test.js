@@ -330,34 +330,21 @@ test('应用后的提示：未凑满', () => {
   assert.match(app.computeRulesStatusText(), /天赋配额：1 处未凑满/);
 });
 
-test('暂住的人不占配额名额：配额只数按规则排进来的人', () => {
+test('暂住的人占配额名额：填 6 时 1 人暂住，只再补 1 人', () => {
   const app = loadApp().app;
   app.state.ruleChecked.quota = true;
-  app.state.quotas = { yingtian: { 理财: 5 } };   // 默认布局下应天有 4 个理财
-  app.state.stays['金鲤'] = 'yingtian';   // 金鲤、谈允贤都是理财，原在苏州
-  app.state.stays['谈允贤'] = 'yingtian';
+  app.state.quotas = { yingtian: { 理财: 6 } };   // 默认布局下应天有 4 个理财
+  app.state.stays['金鲤'] = 'yingtian';           // 金鲤是理财，原在苏州
   applyLike(app);
   const yingtian = app.customEightVols.find(v => v.id === 'yingtian').figures.map(f => f.name);
   const stayed = n => app.state.stays[n] === 'yingtian';
   const cai = n => app.NODES[n].cats.includes('理财');
-  assert.deepEqual(yingtian.filter(n => cai(n) && !stayed(n)).length, 5);
-  assert.deepEqual(yingtian.filter(n => cai(n) && stayed(n)).length, 2);
+  assert.equal(yingtian.filter(n => cai(n)).length, 6);                        // 含暂住 1 人
+  assert.equal(yingtian.filter(n => cai(n) && stayed(n)).length, 1);
+  assert.equal(yingtian.filter(n => cai(n) && !stayed(n)).length, 5);           // 4 个原本就在应天 + 1 个补进来
   const eff = app.effectiveQuotas(app.state.appliedQuotas, app.state.appliedChecked);
   assert.equal(app.quotaIssueText(eff, app.customEightVols), '');
   assert.match(app.computeRulesStatusText(), /天赋配额已满足/);
-});
-
-test('暂住占着入住上限：配额合计加上暂住超过上限时提示并标红', () => {
-  const app = loadApp().app;
-  app.state.ruleChecked.quota = true;
-  app.state.cityCaps = { yingtian: 10 };
-  app.state.quotas = { yingtian: { 制作: 8, 农务: 2 } };   // 合计 10，正好等于上限
-  assert.equal(app.quotaDraftWarnText(), '');
-  assert.doesNotMatch(app.quotaRowSumHTML('yingtian'), /is-over/);
-  app.state.stays['李煜'] = 'yingtian';
-  app.state.stays['苏轼'] = 'yingtian';
-  assert.equal(app.quotaDraftWarnText(), '应天配额合计 10 人、暂住 2 人，共 12 人，超过入住上限 10 人。');
-  assert.match(app.quotaRowSumHTML('yingtian'), /is-over/);
 });
 
 test('配额全部满足时状态行显示「天赋配额已满足」，面板不再列问题', () => {
