@@ -95,3 +95,9 @@
   - CSS：`.only-panel.has-focus .only-person:not(.is-focus):not(.is-hot){opacity:.14}`；聚焦/相关人物 open 与头像强制不透明并去掉偏移灰化、姓名加深；`.only-edge:not(.is-lit){opacity:.06}`、`.only-edge.is-lit{stroke-width:1.8;stroke-opacity:.95}`；`.only-elabel.is-lit{opacity:1}`（传说金 / 游戏朱 / 文脉青配色）。
 - 测试：新增 `onlyRelatedNames('白居易')` 等于「自己 + 应天府内与其直接相连的人」，无同城关系的人只返回自己。
 - 浏览器验证：应天府悬停白居易 → `has-focus`、`is-focus`=白居易、`is-hot`=刘禹锡/元稹/李白/杜甫/苏轼；相关连线 5 条 `is-lit`（白居易–苏轼 先后治杭、刘禹锡/元稹/李白/杜甫 游戏羁绊）并显示标签（opacity 1）；无关人物 opacity .14、无关连线 opacity .06；鼠标移开面板后 `has-focus` 清空、标记全部移除并恢复。
+
+## 追加修正：关系名压字问题（2026-12-29，用户：「字体重叠了」）
+
+- 问题：聚焦时画在连线中点的 `.only-elabel` 标签在 52px 紧凑网格里会压在下方人物姓名上（如「董其昌/鹿溪隐/董夫人」被「游戏羁绊」盖住）。
+- 修法：不再在画布上生成 `.only-elabel` 文字；关系名改显示在面板标题行右侧新增的 `#onlyFocusNote`（`.only-focus-note` 单行省略、title 显示全文）：`setOnlyFocus()` 拼出 `${name} 的关系：邻居（关系名）、…`，无同城关系时显示 `${name}：本府暂无直接关系`；`clearOnlyFocus()` 清空；`renderOnlyPanel()` 重绘后调用 `clearOnlyFocus()` 防止 DOM 重建后残留 `has-focus` 把所有人物淡化。连线本身的 `<title>` 保留（悬停连线仍可看单条关系）。
+- 浏览器验证：悬停董其昌 → 标题行显示「董其昌 的关系：董夫人（夫妻）、计成（游戏羁绊）、鹿溪隐（游戏羁绊）、袁可立（游戏羁绊）」（一行内不溢出）；`.only-elabel` 与 svg text 数量为 0；`is-hot`=鹿溪隐/董夫人/袁可立/计成，4 条连线 `is-lit`，其余人物/连线淡出。

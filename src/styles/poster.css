@@ -862,3 +862,7 @@ img{max-width:100%}
 .only-elabel.edge-legend{fill:#8a6122}
 .only-elabel.edge-game{fill:#9c3829}
 .only-elabel.edge-theme{fill:#4c6b63}
+/* 只看筛选面板：聚焦时关系名显示在标题行右侧，不再压在头像/姓名上 */
+.only-panel-head{flex-wrap:nowrap}
+.only-panel-title{flex:0 0 auto}
+.only-focus-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--ink2);font-family:var(--font-sans);letter-spacing:.01em;padding:0 8px}

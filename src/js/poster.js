@@ -585,9 +585,11 @@ function renderOnlyPanel() {
   el.hidden = false;
   el.innerHTML = `<div class="only-panel-head">
     <span class="only-panel-title">${esc(data.label)} · ${esc(data.city.name)} ${data.matched} / ${data.total} 人</span>
+    <span class="only-focus-note" id="onlyFocusNote"></span>
     <button class="only-panel-toggle" id="onlyPanelToggle" type="button" aria-expanded="${open}">${open ? '收起 ▴' : '展开 ▾'}</button>
   </div>
   <div class="only-panel-body"${open ? '' : ' hidden'}>${body}</div>`;
+  clearOnlyFocus();
   drawOnlyLines();
 }
 // 在面板的每个关系群里按小头像位置画关系线（与海报同一套关系颜色：史实墨线 / 传说金虚线 / 游戏朱点线）
@@ -614,9 +616,7 @@ function drawOnlyLines() {
       if (!set.has(e.a) || !set.has(e.b)) return;
       const A = pos[e.a], B = pos[e.b];
       if (!A || !B) return;
-      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
       segs.push(`<line class="only-edge edge-${e.type}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"><title>${esc(e.a)} ↔ ${esc(e.b)} · ${esc(e.label)}（${TYPE_LABEL[e.type] || ''}）</title></line>`);
-      segs.push(`<text class="only-elabel edge-${e.type}" data-a="${esc(e.a)}" data-b="${esc(e.b)}" x="${mx.toFixed(1)}" y="${(my - 4).toFixed(1)}">${esc(e.label)}</text>`);
     });
     if (!segs.length) return;
     const w = groupEl.clientWidth, h = groupEl.clientHeight;
@@ -647,6 +647,8 @@ function clearOnlyFocus() {
   if (!panel) return;
   panel.classList.remove('has-focus');
   panel.querySelectorAll('.is-focus, .is-hot, .is-lit').forEach(el => el.classList.remove('is-focus', 'is-hot', 'is-lit'));
+  const note = $('#onlyFocusNote');
+  if (note) { note.textContent = ''; note.removeAttribute('title'); }
 }
 function setOnlyFocus(name) {
   const panel = $('#onlyPanel');
@@ -658,9 +660,23 @@ function setOnlyFocus(name) {
     c.classList.toggle('is-focus', n === name);
     c.classList.toggle('is-hot', n !== name && rel.has(n));
   });
-  panel.querySelectorAll('.only-edge, .only-elabel').forEach(el => {
+  panel.querySelectorAll('.only-edge').forEach(el => {
     el.classList.toggle('is-lit', el.dataset.a === name || el.dataset.b === name);
   });
+  // 关系名显示在面板标题行右侧（紧凑网格里不压在头像/姓名上）
+  const note = $('#onlyFocusNote');
+  if (note) {
+    const data = onlyFilterData();
+    const present = data ? new Set(data.groups.flatMap(g => g.people.map(p => p.name))) : new Set();
+    const parts = [];
+    EDGES.forEach(e => {
+      if (e.a === name && present.has(e.b)) parts.push(`${e.b}（${e.label}）`);
+      if (e.b === name && present.has(e.a)) parts.push(`${e.a}（${e.label}）`);
+    });
+    const text = parts.length ? `${name} 的关系：${parts.join('、')}` : `${name}：本府暂无直接关系`;
+    note.textContent = text;
+    note.title = text;
+  }
 }
 
 /* ---------- connectors SVG ---------- */
