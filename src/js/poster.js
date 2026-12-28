@@ -102,6 +102,7 @@ const state = {
   collapsed: new Set(),
   rulesOpen: false,
   dataOpen: false,
+  buildingOpen: false,
   owned: new Set(),
   onlyOwned: false,
   onlyStay: false,
@@ -383,7 +384,7 @@ function renderFilters() {
   });
   $('#filterRow').innerHTML = `<span class="filter-label">关系筛选</span>` + TYPE_ORDER.map(t =>
     `<button class="chip-btn${state.hidden.has(t) ? ' is-off' : ''}" type="button" data-type="${t}" aria-pressed="${!state.hidden.has(t)}"><span class="line-sample edge-${t}"></span>${TYPE_LABEL[t]}<span>${counts[t]}</span></button>`
-  ).join('') + `<button class="label-toggle${state.showLabels ? ' is-on' : ''}" id="labelToggle" type="button" aria-pressed="${state.showLabels}" title="切换是否显示连线上的关系名称（默认显示）">关系名称</button>` + `<span class="filter-hint">悬停人物高亮关系并显示名称 · 点击人物看生平 · 点击连线/关系胶囊看考释</span>` + `<button class="rules-open-btn data-open-btn" id="dataOpenBtn" type="button" aria-haspopup="dialog" title="导出或导入本地保存的数据">导入 / 导出</button>` + (state.mode === 'eight' ? `<button class="rules-open-btn${customEightVols ? ' is-custom' : ''}" id="rulesOpenBtn" type="button" aria-haspopup="dialog">八府分卷 · 分配规则${customEightVols ? ' · 自定义' : ''}</button>` : '');
+  ).join('') + `<button class="label-toggle${state.showLabels ? ' is-on' : ''}" id="labelToggle" type="button" aria-pressed="${state.showLabels}" title="切换是否显示连线上的关系名称（默认显示）">关系名称</button>` + `<span class="filter-hint">悬停人物高亮关系并显示名称 · 点击人物看生平 · 点击连线/关系胶囊看考释</span>` + `<button class="rules-open-btn data-open-btn" id="buildingOpenBtn" type="button" aria-haspopup="dialog" title="查看全部建筑与可建造州府">建筑可用州府</button>` + `<button class="rules-open-btn data-open-btn" id="dataOpenBtn" type="button" aria-haspopup="dialog" title="导出或导入本地保存的数据">导入 / 导出</button>` + (state.mode === 'eight' ? `<button class="rules-open-btn${customEightVols ? ' is-custom' : ''}" id="rulesOpenBtn" type="button" aria-haspopup="dialog">八府分卷 · 分配规则${customEightVols ? ' · 自定义' : ''}</button>` : '');
 }
 function updateLivedCount() {
   const total = Object.keys(NODES).length;
@@ -794,6 +795,29 @@ function closeDataModal() {
   state.dataOpen = false;
   updateDataModal();
 }
+function updateBuildingModal() {
+  const mask = $('#buildingMask'), modal = $('#buildingModal');
+  if (!mask || !modal) return;
+  mask.classList.toggle('is-open', !!state.buildingOpen);
+  modal.classList.toggle('is-open', !!state.buildingOpen);
+}
+function closeBuildingModal() {
+  if (!state.buildingOpen) return;
+  state.buildingOpen = false;
+  updateBuildingModal();
+}
+function renderBuildingModal() {
+  const body = $('#buildingBody');
+  if (!body) return;
+  body.innerHTML = `<div class="rules-box">
+    <div class="rules-title">全部建筑可用州府</div>
+    <p class="rule-sub">全部建筑与可建造州府（来源：《江南百景图_建筑州府对照表》）；<b class="bt-mark">●</b> 表示有居民天赋点名、分配规则会用到的建筑；「场所」是游戏里的玩法地点和特殊场所（码头、商行、漕运、宅邸等），也参与天赋建筑限定。</p>
+    <div class="bt-filters">${buildingFiltersHTML()}</div>
+    <div class="bt-count">${buildingCountText()}</div>
+    <table class="rule-table bt-table"><thead><tr><th>类别</th><th>建筑</th><th>可用州府</th><th>州府数</th></tr></thead><tbody>${buildingTableBodyHTML()}</tbody></table>
+  </div>`;
+  updateBuildingModal();
+}
 
 /* ---------- 确认框（与页面同一套样式，代替浏览器原生弹框） ---------- */
 // 显示确认框并等待选择：resolve(true) 为确定，false 为取消（含点遮罩、按 Esc）
@@ -1039,12 +1063,6 @@ let RULES_HTML = `<div class="rules-box">
           <label class="rule-subitem"><input type="checkbox" data-rule-check="rare"><span><b>稀有建筑优先</b>：点名多个建筑时，优先安排到最稀有建筑所在的州府（如上官婉儿→印刷厂仅扬州→扬州；花宜芳→子衿衣阁仅绍兴→绍兴）；关闭后可按任一对应建筑州府分配。</span></label>
           <label class="rule-subitem"><input type="checkbox" data-rule-check="toushi"><span><b>投食槽类特殊去重</b>：史立清、燕阿紫、钟驰、邓远鹄、桃朵儿、高优 6 位投食槽类角色，每府至多安排 1 人。</span></label>
         </div>
-        <details class="rule-detail building-detail"><summary>查看全部建筑可用州府</summary>
-          <p class="rule-sub">全部建筑与可建造州府（来源：《江南百景图_建筑州府对照表》）；<b class="bt-mark">●</b> 表示有居民天赋点名、分配规则会用到的建筑；「场所」是游戏里的玩法地点和特殊场所（码头、商行、漕运、宅邸等），也参与天赋建筑限定。</p>
-          <div class="bt-filters"></div>
-          <div class="bt-count"></div>
-          <table class="rule-table bt-table"><thead><tr><th>类别</th><th>建筑</th><th>可用州府</th><th>州府数</th></tr></thead><tbody></tbody></table>
-        </details>
       </li>
       <li data-rule="balance"><i>5</i><b>州府均衡与人才补缺</b>：优先补齐各府缺少的天赋（农务、建造、制作、理财、探险），并疏散人数或独行扎堆的州府；鸡鸣山不参与均衡。若「人物关系尽量同府」排在其前，不会拆散已有（已拥有）关系的人，只调整无关系可牵引者；若「历史与故事补齐」排在其前，有明确历史线索的人不会被挪走，无线索或线索打平的人再由本规则继续分配。</li>
       <li data-rule="statue"><i>3</i><b>雕像与地标优先</b>：在允许的州府中，优先去有对应雕像 / 地标祝福的州府（如罗素月 → 苏州白公狸、李星罗 → 应天桃花村）；不会突破『天赋建筑限定』划定的范围。
@@ -1125,15 +1143,15 @@ function buildingTableBodyHTML() {
   }
   return rows.join('');
 }
-// 筛选变化时只重画筛选条、计数和表体，不重绘整个弹窗（保留展开状态和滚动位置）
+// 筛选变化时只重画筛选条、计数和表体，不重绘整个弹窗（保留滚动位置）
 function refreshBuildingTable() {
-  const li = document.querySelector('#rulesBody li[data-rule="building"]');
-  if (!li) return;
-  const filters = li.querySelector('.bt-filters');
+  const body = document.querySelector('#buildingBody');
+  if (!body) return;
+  const filters = body.querySelector('.bt-filters');
   if (filters) filters.innerHTML = buildingFiltersHTML();
-  const tbody = li.querySelector('.bt-table tbody');
+  const tbody = body.querySelector('.bt-table tbody');
   if (tbody) tbody.innerHTML = buildingTableBodyHTML();
-  const count = li.querySelector('.bt-count');
+  const count = body.querySelector('.bt-count');
   if (count) count.textContent = buildingCountText();
 }
 
@@ -2088,14 +2106,6 @@ function buildRulesHTML() {
       const warn = li.querySelector('.quota-warn');
       if (warn) warn.textContent = quotaPanelWarnText();
     }
-    if (id === 'building') {
-      const filters = li.querySelector('.bt-filters');
-      if (filters) filters.innerHTML = buildingFiltersHTML();
-      const btBody = li.querySelector('.bt-table tbody');
-      if (btBody) btBody.innerHTML = buildingTableBodyHTML();
-      const btCount = li.querySelector('.bt-count');
-      if (btCount) btCount.textContent = buildingCountText();
-    }
     const numEl = li.querySelector(':scope > i');
     if (numEl) numEl.textContent = String(idx + 1);
     const ctrl = document.createElement('span');
@@ -2778,6 +2788,10 @@ document.addEventListener('click', ev => {
     renderDataModal();
     return;
   }
+  const buildingOpenBtn = ev.target.closest('#buildingOpenBtn');
+  if (buildingOpenBtn) { state.buildingOpen = true; renderBuildingModal(); return; }
+  const buildingCloseBtn = ev.target.closest('#buildingClose');
+  if (buildingCloseBtn) { closeBuildingModal(); return; }
   const dataCloseBtn = ev.target.closest('#dataClose');
   if (dataCloseBtn) { closeDataModal(); return; }
   const btCatBtn = ev.target.closest('[data-bt-cat]');
@@ -2893,6 +2907,7 @@ document.addEventListener('click', ev => {
 
 $('#drawerMask').addEventListener('click', closeDrawer);
 $('#dataMask').addEventListener('click', closeDataModal);
+$('#buildingMask').addEventListener('click', closeBuildingModal);
 $('#rulesMask').addEventListener('click', closeRules);
 $('#confirmMask').addEventListener('click', () => closeConfirm(false));
 $('#livedFilter').addEventListener('click', () => {
@@ -3086,6 +3101,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape') {
     // 确认框压在其他弹窗上面：先只关它
     if (state.confirm) { closeConfirm(false); return; }
+    if (state.buildingOpen) closeBuildingModal();
     if (state.dataOpen) closeDataModal();
     if (state.rulesOpen) closeRules();
     if (state.drawer) closeDrawer();
