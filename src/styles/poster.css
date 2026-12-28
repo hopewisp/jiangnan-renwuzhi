@@ -558,6 +558,9 @@ img{max-width:100%}
 .rules-modal .rules-list li{display:block;width:100%;font-size:12.5px;color:var(--ink2);line-height:1.7}
 .rules-modal .rules-list li b{color:var(--ink);font-weight:700;font-family:var(--font-serif)}
 .rules-modal .rules-list li i{font-style:normal;color:var(--cinnabar);font-weight:700;margin-right:4px}
+.rules-group-label{display:flex;align-items:baseline;gap:8px;margin:12px 0 5px;font-family:var(--font-serif);font-size:12px;font-weight:700;color:var(--cinnabar);letter-spacing:.05em}
+.rules-group-label span{font-family:var(--font-sans);font-size:10.5px;font-weight:400;color:var(--muted);letter-spacing:.01em}
+.rules-title + .rules-group-label{margin-top:2px}
 .rules-list li .rule-sub{display:block;margin:2px 0 2px 14px;font-size:inherit;color:var(--ink2);line-height:1.65}
 .rules-modal .rules-list li .rule-sub{font-size:11.5px;line-height:1.65}
 @media print{.rules-open-btn,.rules-mask,.rules-modal{display:none!important}}
@@ -649,11 +652,8 @@ img{max-width:100%}
 .bt-n{text-align:center;color:var(--ink2)}
 .bt-empty{text-align:center;color:var(--muted)}
 
-/* 规则勾选、排序与重排 */
-.rules-modal .rules-list li.rule-item{position:relative;padding:6px 42px 6px 26px;border-radius:6px;border:1px solid transparent}
-.rules-modal .rules-list li.rule-item.is-dragging{opacity:.45;background:rgba(250,244,230,.7)}
-.rules-modal .rules-list li.rule-item.drop-before{box-shadow:0 -2px 0 var(--cinnabar)}
-.rules-modal .rules-list li.rule-item.drop-after{box-shadow:0 2px 0 var(--cinnabar)}
+/* 规则勾选与重排 */
+.rules-modal .rules-list li.rule-item{position:relative;padding:6px 10px 6px 26px;border-radius:6px;border:1px solid transparent}
 .rules-modal .rules-list li.rule-item:hover{background:rgba(250,244,230,.55)}
 .rules-modal .rules-list li.rule-item.is-off{opacity:.48}
 .rules-modal .rules-list li.rule-item.is-off .rule-detail{display:none}
@@ -667,11 +667,6 @@ img{max-width:100%}
 .rule-subitem b{color:var(--ink);font-family:var(--font-serif);font-weight:700}
 .rule-subitem.is-off{opacity:.5}
 .rule-item.is-off .rule-sublist{opacity:.75}
-.rule-move{position:absolute;right:2px;top:5px;display:inline-flex;align-items:center}
-.rule-drag{display:grid;grid-template-columns:repeat(2,4px);grid-auto-rows:4px;gap:3px;place-content:center;width:26px;height:28px;border-radius:6px;color:#9a8a70;cursor:grab;user-select:none;border:1px solid transparent;background:transparent;transition:background .12s ease,color .12s ease,border-color .12s ease}
-.rule-drag i{display:block;width:3px;height:3px;border-radius:50%;background:currentColor}
-.rule-drag:hover{color:var(--cinnabar);background:rgba(250,244,230,.95);border-color:rgba(162,119,47,.28)}
-.rule-drag:active{cursor:grabbing;background:rgba(165,62,47,.08)}
 .rules-actions{margin-top:12px;padding-top:10px;border-top:1px dashed rgba(83,64,39,.28);font-family:var(--font-sans)}
 .rules-status{font-size:11.5px;color:var(--ink2);margin-bottom:7px}
 .rules-btns{display:flex;justify-content:flex-end;gap:8px}

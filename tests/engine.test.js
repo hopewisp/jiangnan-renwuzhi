@@ -798,3 +798,23 @@ test('全部规则取消勾选时点「按当前规则重排」：自动切回�
   assert.equal(app.state.ruleChecked.owned, true);
   assert.deepEqual(plain(app.state.cityCaps), { suzhou: 20 });
 });
+
+test('规则分组：不受排序影响的规则统一放「必选与硬性条件」，其余按预设固定顺序编号', () => {
+  const app = loadApp().app;
+  // 硬性条件：必选 + 仅按已拥有 + 已解锁州府 + 天赋建筑与特殊去重 + 各府入住上限（固定顺序）
+  assert.deepEqual(plain(app.RULE_HARD_IDS), ['unique', 'owned', 'unlocked', 'building', 'caps']);
+  // 有序规则按 state.ruleOrder 排列（默认分配）
+  assert.deepEqual(plain(app.orderedRuleIds()), ['quota', 'dev', 'balance', 'statue', 'specialty', 'relation', 'history']);
+  // 初期开荒：relation 在 specialty 前
+  app.applyPresetDraft('early');
+  assert.deepEqual(plain(app.orderedRuleIds()), ['quota', 'dev', 'balance', 'statue', 'relation', 'specialty', 'history']);
+  // 中后期八府：relation 在 balance 前
+  app.applyPresetDraft('mid');
+  assert.deepEqual(plain(app.orderedRuleIds()), ['quota', 'dev', 'relation', 'balance', 'statue', 'specialty', 'history']);
+  // 硬性条件与有序规则互不重叠、合起来覆盖全部 12 条规则
+  const all = app.RULE_HARD_IDS.concat(app.orderedRuleIds());
+  assert.equal(new Set(all).size, 12);
+  assert.deepEqual(plain(all.slice().sort()), ['balance', 'building', 'caps', 'dev', 'history', 'owned', 'quota', 'relation', 'specialty', 'statue', 'unlocked', 'unique'].sort());
+  // 面板不再生成拖动排序手柄
+  assert.doesNotMatch(app.RULES_HTML, /data-rule-drag/);
+});

@@ -58,6 +58,12 @@ const PREF_CITY_IDS = ((MODE_BY_ID.eight && MODE_BY_ID.eight.volumes) || []).map
 // 中后期八府：关系排在均衡之前（均衡只调整无关系可牵引的人）；配额与上限默认开启，不填数值即不限
 const MID_ORDER = ['unique','owned','unlocked','quota','building','dev','relation','balance','statue','specialty','history','caps'];
 const MID_CHECKED = {unique:true, owned:false, unlocked:true, caps:true, quota:true, building:true, rare:true, toushi:true, dev:false, balance:true, statue:true, specialty:true, relation:true, history:true};
+// 不受排序影响的规则：勾选即生效，面板上与必选的「唯一归属」一起集中在「必选与硬性条件」区
+const RULE_HARD_IDS = ['unique','owned','unlocked','building','caps'];
+// 其余规则按 state.ruleOrder 的固定顺序依次比较（排序由预设决定，不提供拖动）
+function orderedRuleIds() {
+  return state.ruleOrder.filter(id => !RULE_HARD_IDS.includes(id));
+}
 function legacyRuleChecked(id, src, oldVer) {
   if (src && typeof src[id] === 'boolean') return src[id];
   // 入住上限在可以勾选之前始终生效，旧数据里没有它的勾选状态，按已勾选处理
@@ -1224,7 +1230,7 @@ let RULES_HTML = `<div class="rules-box">
     <ol class="rules-list">
       <li data-rule="unique"><i>1</i><b>唯一归属</b>：每人只归一处州府；独处人物归入「同府独行」。</li>
       <li data-rule="owned"><i>2</i><b>仅按已拥有分配</b>：只分配并展示已拥有角色；未拥有角色不显示，也不参与关系牵引。</li>
-      <li data-rule="unlocked"><i>3</i><b>已解锁州府优先</b>：只在下方勾选的已解锁州府内分配；与「天赋建筑与特殊去重」冲突时按拖拽优先级处理：已解锁在前则放宽到已解锁州府，建筑在前则保留建筑所在州府。<div class="unlock-city-list"></div></li>
+      <li data-rule="unlocked"><i>3</i><b>已解锁州府优先</b>：只在下方勾选的已解锁州府内分配；若「天赋建筑与特殊去重」给出的州府都不在已解锁范围，则放宽到已解锁州府。<div class="unlock-city-list"></div></li>
       <li data-rule="dev"><i>4</i><b>开荒发展优先</b>：建造、探险、理财类优先应天 / 苏州开局城，农务、制作次之；适合前期开地、升级、攒铜钱。会把多数人向应天 / 苏州集中，建议配合各府上限使用。</li>
       <li data-rule="building"><i>2</i><b>天赋建筑与特殊去重</b>：勾选下方子规则组合生效：
         <div class="rule-sublist">
@@ -1237,7 +1243,7 @@ let RULES_HTML = `<div class="rules-box">
       <li data-rule="statue"><i>3</i><b>雕像与地标优先</b>：在允许的州府中，优先去有对应雕像 / 地标祝福的州府（如罗素月 → 苏州白公狸、李星罗 → 应天桃花村）；不会突破『天赋建筑限定』划定的范围。
         <details class="rule-detail"><summary>查看雕像与地标对应表</summary><table class="rule-table"><thead><tr><th>州府</th><th>雕像 / 地标</th><th>祝福建筑（相关天赋）</th></tr></thead><tbody><tr><td rowspan="6">应天</td><td>青龙雕像</td><td>林场、造纸厂、锯木厂</td></tr><tr><td>织女雕像</td><td>织布坊、裁缝铺</td></tr><tr><td>当康雕像</td><td>农田、鱼塘</td></tr><tr><td>灶神雕像</td><td>水井、餐馆</td></tr><tr><td>财神雕像</td><td>画室、布匹店</td></tr><tr><td>桃花村（地标）</td><td>采集类（桃花村限定）</td></tr><tr><td rowspan="7">苏州</td><td>仙鹤铜像</td><td>寿材店、炼丹炉</td></tr><tr><td>白公狸</td><td>炼丹炉、药铺、草药田</td></tr><tr><td>美仁狸</td><td>丝织坊、绣坊</td></tr><tr><td>通贵狸</td><td>丝绸店</td></tr><tr><td>分水狸</td><td>画室、寿材店</td></tr><tr><td>玄武铜像</td><td>养鸭场、鱼塘</td></tr><tr><td>海涌狸</td><td>林场、锯木厂</td></tr><tr><td rowspan="2">扬州</td><td>西王母像</td><td>玉器工坊</td></tr><tr><td>千秋灵漆</td><td>漆树林</td></tr><tr><td rowspan="1">松江</td><td>盐事司</td><td>煮盐场</td></tr></tbody></table></details>
       </li>
-      <li data-rule="specialty"><i>4</i><b>州府特色优先</b>：按各州府特色安排农务 / 制作 / 理财类天赋：杭州理财、应天与苏州制作（应天兼农务）、松江农务+制作、徽州农务+理财、扬州制作+理财、绍兴制作+理财、宁波理财+制作；建造 / 探险类不参与本条。与其他规则同时生效时，以当前拖拽顺序为准。
+      <li data-rule="specialty"><i>4</i><b>州府特色优先</b>：按各州府特色安排农务 / 制作 / 理财类天赋：杭州理财、应天与苏州制作（应天兼农务）、松江农务+制作、徽州农务+理财、扬州制作+理财、绍兴制作+理财、宁波理财+制作；建造 / 探险类不参与本条。与其他规则同时生效时，按面板上的固定顺序依次比较。
         <details class="rule-detail"><summary>查看各州府特色一览</summary>
           <div class="rule-city-list"><div class="rule-city-row"><b>杭州</b><span>理财为主（商栈）</span></div><div class="rule-city-row"><b>应天</b><span>农务＋制作综合（农田、云锦）</span></div><div class="rule-city-row"><b>苏州</b><span>制作为主（丝织、刺绣）</span></div><div class="rule-city-row"><b>松江</b><span>农务＋制作（棉纺：改良农田、标布）</span></div><div class="rule-city-row"><b>徽州</b><span>农务＋理财（徽商经营、油菜花、茶、竹、猪）</span></div><div class="rule-city-row"><b>扬州</b><span>制作＋理财（印刷、玉器、香粉、漕运）</span></div><div class="rule-city-row"><b>绍兴</b><span>制作＋理财（黄酒、越瓷、衣饰、商行）</span></div><div class="rule-city-row"><b>宁波</b><span>理财＋制作（市舶商船、铜镜）</span></div><div class="rule-city-row"><b>鸡鸣山</b><span>观星专图（步天观星、星宿关卡）</span></div></div>
         </details>
@@ -2255,12 +2261,9 @@ function buildRulesHTML() {
   const list = box.querySelector('.rules-list');
   const items = {};
   Array.from(list.children).forEach(li => { items[li.dataset.rule] = li; });
-  const ordered = state.ruleOrder.filter(id => items[id]).map(id => items[id]);
-  ordered.forEach(li => list.removeChild(li));
-  const activeRules = state.ruleOrder.filter(id => id !== 'unique' && isRuleEnabled(state.ruleChecked, id));
-  const defaultNow = isDefaultRuleset(state.ruleOrder, state.ruleChecked);
-  ordered.forEach((li, idx) => {
-    const id = li.dataset.rule;
+  const orderedIds = orderedRuleIds().filter(id => items[id]);
+  const setupItem = (id, num) => {
+    const li = items[id];
     const subOn = id === 'building' ? ['building','rare','toushi'].map(k => !!state.ruleChecked[k]) : null;
     const on = id === 'unique' ? true : (id === 'building' ? subOn.some(Boolean) : !!state.ruleChecked[id]);
     li.className = 'rule-item' + (on ? '' : ' is-off');
@@ -2290,8 +2293,10 @@ function buildRulesHTML() {
       const warn = li.querySelector('.quota-warn');
       if (warn) warn.textContent = quotaPanelWarnText();
     }
+    // 有序规则按显示顺序重新编号；硬性条件不编号
     const numEl = li.querySelector(':scope > i');
-    if (numEl) numEl.textContent = String(idx + 1);
+    if (num != null) { if (numEl) numEl.textContent = String(num); }
+    else if (numEl) numEl.remove();
     const ctrl = document.createElement('span');
     ctrl.className = 'rule-ctrl';
     if (id === 'building') {
@@ -2311,14 +2316,24 @@ function buildRulesHTML() {
       ctrl.innerHTML = `<input type="checkbox" data-rule-check="${id}" aria-label="启用：${RULE_NAMES[id]}"${on ? ' checked' : ''}${id === 'unique' ? ' disabled title="必选基础约束：每人必须且只能归入一个州府"' : ''}>`;
       li.insertBefore(ctrl, li.firstChild);
     }
-    if (id !== 'unique') {
-      const move = document.createElement('span');
-      move.className = 'rule-move';
-      move.innerHTML = `<span class="rule-drag" draggable="true" data-rule-drag="${id}" title="按住拖动调整优先级" aria-label="拖动排序"><i></i><i></i><i></i><i></i><i></i><i></i></span>`;
-      li.appendChild(move);
-    }
-    list.appendChild(li);
-  });
+    return li;
+  };
+  // 重新组装：必选与硬性条件（固定顺序、不编号）+ 按优先级依次比较（按固定顺序编号）
+  while (list.firstChild) list.removeChild(list.firstChild);
+  const hardList = document.createElement('ol');
+  hardList.className = 'rules-list rules-hard';
+  RULE_HARD_IDS.filter(id => items[id]).forEach(id => hardList.appendChild(setupItem(id, null)));
+  orderedIds.forEach((id, idx) => list.appendChild(setupItem(id, idx + 1)));
+  list.className = 'rules-list rules-ordered';
+  const groupLabel = (title, sub) => {
+    const el = document.createElement('div');
+    el.className = 'rules-group-label';
+    el.innerHTML = `${title}<span>${sub}</span>`;
+    return el;
+  };
+  list.parentNode.insertBefore(groupLabel('必选与硬性条件', '勾选即生效，不受排序影响'), list);
+  list.parentNode.insertBefore(hardList, list);
+  list.parentNode.insertBefore(groupLabel('按优先级依次比较', '顺序由预设固定，从上到下依次比较'), list);
   const status = computeRulesStatusText();
   const presetNow = presetDraftName();
   const presetCls = id => `preset-btn${presetNow === id ? ' is-active' : ''}`;
@@ -2331,11 +2346,11 @@ function buildRulesHTML() {
       <button type="button" class="rule-btn primary" id="rulesApplyBtn">按当前规则重排</button>
     </div>
     <details class="rules-more"><summary>使用说明</summary><div class="rules-tip"><ul>
-        <li><b>必选</b>：规则 1「唯一归属」必选，其余规则按需勾选。</li>
-        <li><b>排序</b>：拖动右侧手柄调整优先级，越靠上越优先；点「按当前规则重排」后生效。</li>
-        <li><b>硬性条件</b>（勾选即生效，不受排序影响）：建筑限定、稀有建筑、已解锁州府、各府入住上限。</li>
-        <li><b>比较规则</b>：其余规则（含天赋配额）按当前顺序依次比较；暂住人物重排时固定在暂住地点，计入该府人数和配额名额。</li>
-        <li><b>预设</b>：只填入规则勾选、顺序与已解锁州府；已填的上限 / 配额数值保留（未勾选时不生效）；「恢复默认分配」才清空已填数值。</li>
+        <li><b>必选</b>：规则「唯一归属」必选，其余规则按需勾选。</li>
+        <li><b>硬性条件</b>（勾选即生效，不受排序影响）：仅按已拥有分配、已解锁州府、天赋建筑与特殊去重（建筑限定 / 稀有建筑 / 投食槽去重）、各府入住上限。</li>
+        <li><b>固定顺序</b>：其余规则按面板上的固定顺序（1 → N）依次比较；顺序由预设决定，不能拖动调整。</li>
+        <li><b>暂住</b>：暂住人物重排时固定在暂住地点，计入该府人数和配额名额。</li>
+        <li><b>预设</b>：填入规则勾选、顺序与已解锁州府；已填的上限 / 配额数值保留（未勾选时不生效）；「恢复默认分配」才清空已填数值。</li>
         <li><b>全部不勾</b>：点「按当前规则重排」会自动切回「默认分配」预设并勾选其规则（清空已填上限 / 配额）；重排后重新打开本面板即可查看当前勾选。</li>
       </ul></div></details>`;
   box.appendChild(actions);
@@ -3212,73 +3227,6 @@ document.addEventListener('change', ev => {
     if (id && id !== 'unique') { state.ruleChecked[id] = ruleChk.checked; renderRules(); }
     return;
   }
-});
-
-// 规则拖拽排序
-let ruleDragState = null;
-function clearRuleDropMarks() {
-  document.querySelectorAll('#rulesBody .rule-item').forEach(el => {
-    el.classList.remove('drop-before', 'drop-after');
-  });
-}
-document.addEventListener('dragstart', ev => {
-  const handle = ev.target.closest('[data-rule-drag]');
-  if (!handle) return;
-  const id = handle.dataset.ruleDrag;
-  if (!id || id === 'unique') { ev.preventDefault(); return; }
-  ruleDragState = {id, over: null, before: false};
-  if (ev.dataTransfer) {
-    ev.dataTransfer.effectAllowed = 'move';
-    try { ev.dataTransfer.setData('text/plain', id); } catch (e) {}
-  }
-  const item = handle.closest('li.rule-item');
-  if (item) setTimeout(() => item.classList.add('is-dragging'), 0);
-});
-document.addEventListener('dragover', ev => {
-  if (!ruleDragState) return;
-  const list = ev.target.closest('#rulesBody .rules-list');
-  if (!list) return;
-  ev.preventDefault();
-  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-  clearRuleDropMarks();
-  const targetLi = ev.target.closest('li.rule-item');
-  if (targetLi && targetLi.dataset.rule !== ruleDragState.id) {
-    const rect = targetLi.getBoundingClientRect();
-    const before = ev.clientY < rect.top + rect.height / 2;
-    ruleDragState.over = targetLi.dataset.rule;
-    ruleDragState.before = before;
-    targetLi.classList.add(before ? 'drop-before' : 'drop-after');
-  } else {
-    ruleDragState.over = null;
-  }
-});
-document.addEventListener('drop', ev => {
-  if (!ruleDragState) return;
-  const list = ev.target.closest('#rulesBody .rules-list');
-  if (!list) return;
-  ev.preventDefault();
-  const id = ruleDragState.id;
-  const over = ruleDragState.over;
-  const before = ruleDragState.before;
-  const ord = state.ruleOrder.filter(x => x !== id);
-  let insertIdx;
-  if (over && ord.includes(over)) {
-    const oi = ord.indexOf(over);
-    insertIdx = before ? oi : oi + 1;
-  } else {
-    insertIdx = ord.length;
-  }
-  insertIdx = Math.max(1, Math.min(insertIdx, ord.length));
-  ord.splice(insertIdx, 0, id);
-  state.ruleOrder = ord;
-  ruleDragState = null;
-  clearRuleDropMarks();
-  renderRules();
-});
-document.addEventListener('dragend', () => {
-  ruleDragState = null;
-  clearRuleDropMarks();
-  document.querySelectorAll('#rulesBody .rule-item.is-dragging').forEach(el => el.classList.remove('is-dragging'));
 });
 
 // hover focus
