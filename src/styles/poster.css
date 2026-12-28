@@ -843,3 +843,6 @@ img{max-width:100%}
 /* 只看筛选面板：关系群方块本身也横向流式排列，利用整行宽度 */
 .only-panel-body{flex-direction:row;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:14px 24px}
 .only-group{flex:0 0 auto}
+
+/* 只看筛选面板：给悬停按钮留出左右空间，避免最左/最右一列按钮被滚动区裁掉 */
+.only-panel-body{padding-left:24px;padding-right:24px}
