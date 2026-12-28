@@ -894,3 +894,43 @@ test('有序规则可拖动排序：只调整有序规则的相对顺序，硬�
   app.reorderOrderedRules('history', 'quota', true);
   assert.deepEqual(plain(app.orderedRuleIds()), ['history', 'quota', 'dev', 'balance', 'statue', 'specialty', 'relation']);
 });
+
+test('只看筛选小头像列表：按当前页地点分组，组合筛选取交集，全人物总卷不显示', () => {
+  const app = loadApp({ storage: {
+    jnbj_lived_v1: JSON.stringify(['李煜', '小蛮']),
+    jnbj_owned_v1: JSON.stringify(['李煜']),
+    jnbj_stays_v1: JSON.stringify({ 钟馗: 'yingtian' }),
+  } }).app;
+  app.state.onlyLived = true;
+  // 全人物总卷不显示
+  assert.equal(app.onlyFilterData(), null);
+  app.applyMode('eight');
+  const d1 = app.onlyFilterData();
+  assert.deepEqual(plain(d1.active), ['lived']);
+  const inPage = n => app.CITIES.some(c => app.cityStayInfo(c).currentNames.includes(n));
+  assert.equal(d1.total, ['李煜', '小蛮'].filter(inPage).length);
+  assert.equal(d1.global, 2);
+  const names = d1.groups.flatMap(g => g.names);
+  assert.equal(new Set(names).size, names.length);
+  // 组合筛选取交集：只看已入住 + 只看已拥有 → 只剩李煜
+  app.state.onlyOwned = true;
+  const d2 = app.onlyFilterData();
+  assert.deepEqual(plain(d2.active), ['lived', 'owned']);
+  assert.deepEqual(plain(d2.groups.flatMap(g => g.names)), ['李煜']);
+  // 只看暂住：钟馗暂住应天 → 应天分组里有钟馗
+  app.state.onlyLived = false;
+  app.state.onlyOwned = false;
+  app.state.onlyStay = true;
+  const d3 = app.onlyFilterData();
+  const yt = d3.groups.find(g => g.id === 'yingtian');
+  assert.ok(yt && yt.names.includes('钟馗'));
+  assert.equal(d3.total, 1);
+  // 其他地点页：暂住到龙宫的李煜出现在龙宫分组
+  app.applyMode('other');
+  const d4 = app.onlyFilterData();
+  assert.equal(d4.total, 0);
+  app.state.stays['李煜'] = 'longgong';
+  const d5 = app.onlyFilterData();
+  assert.deepEqual(plain(d5.groups.map(g => g.id)), ['longgong']);
+  assert.deepEqual(plain(d5.groups[0].names), ['李煜']);
+});

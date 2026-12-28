@@ -156,6 +156,7 @@ const state = {
   owned: new Set(),
   onlyOwned: false,
   onlyStay: false,
+  onlyPanelOpen: false,
   stays: {},
   showLabels: true,
   drawerStack: [],
@@ -512,6 +513,58 @@ function updateLivedCount() {
   if (stayClearBtn) stayClearBtn.hidden = !stays;
   const stayFilter = $('#stayFilter');
   if (stayFilter) stayFilter.classList.toggle('is-on', state.onlyStay);
+}
+/* ---------- 只看筛选：当前页小头像列表（展开/收起） ---------- */
+// 当前开启的只看筛选（可同时开多个，取「同时满足」）
+function activeOnlyKeys() {
+  const keys = [];
+  if (state.onlyLived) keys.push('lived');
+  if (state.onlyOwned) keys.push('owned');
+  if (state.onlyStay) keys.push('stay');
+  return keys;
+}
+const ONLY_KEY_LABEL = {lived: '只看已入住', owned: '只看已拥有', stay: '只看暂住'};
+// 八府分卷 / 其他地点页：按当前页的 8 / 6 个地点分组列出符合条件的人；全人物总卷不显示
+function onlyFilterData() {
+  const active = activeOnlyKeys();
+  if (!active.length || !isCityMode(state.mode)) return null;
+  const matchCity = (name, cityId) => active.every(k =>
+    k === 'lived' ? state.lived.has(name) : k === 'owned' ? state.owned.has(name) : state.stays[name] === cityId);
+  const matchGlobal = name => active.every(k =>
+    k === 'lived' ? state.lived.has(name) : k === 'owned' ? state.owned.has(name) : !!state.stays[name]);
+  const groups = [];
+  let total = 0;
+  CITIES.forEach(city => {
+    const names = cityStayInfo(city).currentNames.filter(n => matchCity(n, city.id));
+    if (!names.length) return;
+    groups.push({ id: city.id, name: city.meta.name, color: city.meta.color, names });
+    total += names.length;
+  });
+  const global = Object.keys(NODES).filter(matchGlobal).length;
+  return { active, label: active.map(k => ONLY_KEY_LABEL[k]).join(' + '), groups, total, global };
+}
+function renderOnlyPanel() {
+  const el = $('#onlyPanel');
+  if (!el) return;
+  const data = onlyFilterData();
+  if (!data) { el.hidden = true; el.innerHTML = ''; state.onlyPanelOpen = false; return; }
+  const open = !!state.onlyPanelOpen;
+  const countText = data.total === data.global ? `共 ${data.total} 人` : `本页 ${data.total} 人 / 全部 ${data.global} 人`;
+  const body = data.groups.length
+    ? data.groups.map(g => `<div class="only-group">
+        <div class="only-group-head"><i class="ov-dot" style="--dot:${esc(g.color || '#8a7a5c')}"></i>${esc(g.name)}<em>${g.names.length} 人</em></div>
+        <div class="only-people">${g.names.map(n => {
+          const nd = NODES[n] || {};
+          return `<button class="only-person" type="button" data-only-name="${esc(n)}" title="${esc(n)} · ${esc(g.name)}${nd.epithet ? ' · ' + esc(nd.epithet) : ''} · 点击查看人物详情"><span class="only-avatar"><img src="${esc(imgSrc(nd))}" alt="${esc(n)}" draggable="false"></span><span class="only-name">${esc(n)}</span></button>`;
+        }).join('')}</div>
+      </div>`).join('')
+    : '<p class="only-empty">本页暂时没有符合条件的居民</p>';
+  el.hidden = false;
+  el.innerHTML = `<div class="only-panel-head">
+    <span class="only-panel-title">${esc(data.label)} · ${countText}</span>
+    <button class="only-panel-toggle" id="onlyPanelToggle" type="button" aria-expanded="${open}">${open ? '收起 ▴' : '展开 ▾'}</button>
+  </div>
+  <div class="only-panel-body"${open ? '' : ' hidden'}>${body}</div>`;
 }
 
 /* ---------- connectors SVG ---------- */
@@ -2634,6 +2687,7 @@ function renderPoster() {
   poster.innerHTML = html;
   poster.className = 'poster' + (state.onlyLived ? ' only-lived' : '') + (state.onlyOwned ? ' only-owned' : '') + (state.onlyStay ? ' only-stay' : '') + (state.showLabels ? ' show-labels' : '') + TYPE_ORDER.filter(t => state.hidden.has(t)).map(t => ' hide-' + t).join('');
   renderFilters();
+  renderOnlyPanel();
   renderRules();
   updateLivedCount();
   fitPoster();
@@ -3033,6 +3087,15 @@ function setStay(name, destId) {
 }
 
 document.addEventListener('click', ev => {
+  // 只看筛选小头像面板：展开 / 收起、点头像看人物详情
+  const onlyPanelToggle = ev.target.closest('#onlyPanelToggle');
+  if (onlyPanelToggle) {
+    state.onlyPanelOpen = !state.onlyPanelOpen;
+    renderOnlyPanel();
+    return;
+  }
+  const onlyPerson = ev.target.closest('[data-only-name]');
+  if (onlyPerson) { openNode(onlyPerson.dataset.onlyName); return; }
   // 规则分组 tab：必选与硬性条件 / 按优先级依次比较
   const rulesTabBtn = ev.target.closest('[data-rules-tab]');
   if (rulesTabBtn) {
