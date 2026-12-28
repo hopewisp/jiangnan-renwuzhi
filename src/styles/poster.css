@@ -821,3 +821,19 @@ img{max-width:100%}
 .only-act-owned{border-color:rgba(162,119,47,.5);color:#8a6122}
 .only-act-owned:hover{background:var(--gold);border-color:var(--gold);color:#fff8ec}
 .only-act-owned.is-on{background:var(--gold);border-color:var(--gold);color:#fff8ec}
+/* 只看筛选面板：操作按钮改为鼠标悬停/聚焦时才显示（参考星图节点样式） */
+.only-person{width:52px;padding:2px 0 3px;cursor:default;z-index:1}
+.only-person:hover,.only-person:focus-within{z-index:9}
+.only-name{max-width:52px}
+.only-acts{position:absolute;left:50%;bottom:calc(100% - 2px);transform:translateX(-50%);display:none;gap:3px;z-index:10;white-space:nowrap;margin:0;justify-content:center}
+.only-person:hover .only-acts,.only-person:focus-within .only-acts{display:flex}
+.only-act{height:20px;line-height:18px;padding:0 6px;border-radius:999px;border:1px solid rgba(83,64,39,.28);background:#fffdf7;font-size:10px;font-family:var(--font-sans);cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px rgba(45,32,16,.16)}
+.only-act-lived{border-color:var(--cinnabar);color:var(--cinnabar)}
+.only-act-lived:hover{background:var(--cinnabar);color:#fff8ec}
+.only-act-lived.is-on{background:var(--cinnabar);border-color:var(--cinnabar);color:#fff8ec}
+.only-act-owned{border-color:var(--gold);color:#8a6122}
+.only-act-owned:hover{background:var(--gold);color:#fff8ec}
+.only-act-owned.is-on{background:var(--gold);border-color:var(--gold);color:#fff8ec}
+@media (hover:none){.only-acts{display:flex;bottom:100%}}
+
+.only-person{position:relative}

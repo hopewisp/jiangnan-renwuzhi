@@ -50,3 +50,9 @@
 - **关系线**：`renderOnlyPanel()` 渲染完后调用 `drawOnlyLines()` —— 对每个 `.only-group`，读取 `.only-person` 中 `.only-avatar` 的圆心位置（相对 `.only-group`），把两端都在该关系群内的 `EDGES` 画成 `<svg class="only-lines">` 的 `<line class="only-edge edge-${type}">`：史实墨线、传说·文学金色虚线、游戏改编朱色点线（与海报配色一致，悬停有 `<title>` 显示「A ↔ B · 关系名（类型）」）；svg 绝对定位 inset 0、z-index 0、pointer-events none，头像/按钮在 z-index 1 之上。面板展开/收起、勾选切换、切页签/模式、窗口 resize 后都会在 `renderOnlyPanel` 或 resize 回调中重画。
 - **入住/拥有操作按钮**：每个 `.only-person` 改为 `<div>` 容器（`data-only-person`），内含打开详情的 `<button class="only-person-open" data-only-name>`（头像 + 姓名）和 `.only-acts` 两个小胶囊按钮：`data-lived`（`＋入住` / `✓已入住`，朱砂色）与 `data-owned`（`＋拥有` / `✓已拥有`，金色），复用原有 `data-lived` / `data-owned` 点击委托（toggleLived / toggleOwned → renderPoster 重绘面板、计数与高亮同步）；非匹配者的淡化只作用在 `.only-person-open` 上（opacity .42），操作按钮保持可点。单元格宽 100px，按钮 9.5px 字号。
 - 浏览器验证：应天府 44 人 → 44 个入住按钮 + 44 个拥有按钮、13 组中 11 组有连线共 28 条（白居易 · 关系群 8 条，含 edge-history / edge-game）；点「＋入住」变 `✓已入住` 且标题计数 +1；点「＋拥有」元稹 → 变 `✓已拥有`、`only-person` 从 is-off 变 is-on、标题 3/44 → 4/44；再点取消恢复 is-off；点 `.only-person-open` 正常打开人物详情；svg 覆盖层不影响点击。
+
+## 追加修正：操作按钮改为悬停显示（2026-12-29，用户更正「错了，参考截图样式，鼠标停留才会显示操作按钮」）
+
+- 取消每个人头像下方常驻的按钮行；`.only-person` 宽度恢复 52px（紧凑），`.only-acts` 改为绝对定位在人物单元上方（`left:50%; bottom:calc(100% - 2px); transform:translateX(-50%)`）、默认 `display:none`；`.only-person:hover .only-acts, .only-person:focus-within .only-acts { display:flex }`，`.only-person{position:relative}` 且 `:hover/:focus-within` 时 `z-index:9` 浮到相邻头像之上（参考星图 `.map-actions` 的悬停操作区）；`@media (hover:none)` 时仍显示按钮（触屏兜底）。
+- 按钮样式改为参考图的描边胶囊：高 20px、字号 10px，「＋入住」朱砂描边、「＋拥有」金色描边，已标记时填充实色；hover 通过 `.only-person` 的后代关系保持不消失。
+- 浏览器验证：未悬停时 `.only-acts` 的 `display` 为 none；鼠标移到白居易头像上（cua.move）后该单元 `:hover` 且按钮 `display:flex`，按钮区位于头像正上方（159–179 vs 头像 179–219，水平居中对齐）；把鼠标移到「✓已拥有」按钮上点击，白居易由已拥有切为未拥有、按钮文字变「＋拥有」，面板重绘后按钮随鼠标离开隐藏；移开即隐藏。
