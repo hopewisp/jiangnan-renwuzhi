@@ -725,6 +725,7 @@ img{max-width:100%}
 .unlock-city{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid rgba(83,64,39,.2);background:#fffdf7;font-size:11px;font-family:var(--font-sans);color:var(--ink2);cursor:pointer}
 .unlock-city input{margin:0;accent-color:var(--cinnabar);width:12px;height:12px}
 .unlock-city.is-on{background:rgba(165,62,47,.1);border-color:rgba(165,62,47,.45);color:var(--cinnabar);font-weight:700}
+.unlock-note{flex:0 0 100%;font-size:10.5px;color:var(--muted);line-height:1.5;margin-top:1px}
 .rules-presets{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:11px;color:var(--muted);font-family:var(--font-sans)}
 .preset-btn{height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(83,64,39,.28);background:#fffdf7;color:var(--ink2);font-size:11.5px;font-family:var(--font-sans);cursor:pointer}
 .preset-btn:hover{border-color:var(--cinnabar);color:var(--cinnabar);background:#fbe9df}

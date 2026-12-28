@@ -5,7 +5,11 @@ const { loadApp, plain } = require('./load-app.js');
 // 基线：默认府。默认规则集下「天赋建筑与特殊去重」「稀有建筑优先」开启，所以按限定修正
 function boundCities(app, name) {
   const m = app.RULE_META;
-  return (m.rare && m.rare[name]) || (m.rareAllowed && m.rareAllowed[name]) || m.allowed[name] || null;
+  const eff = (m.rare && m.rare[name]) || (m.rareAllowed && m.rareAllowed[name]) || m.allowed[name] || null;
+  if (!eff || !eff.length) return null;
+  // 「限定分配州府」排在建筑限定之前时，建筑限定里没有限定范围内的州府 → 放宽（不限制建筑）
+  if (app.state.ruleChecked.unlocked && app.state.unlockedCities.length && !eff.some(c => app.state.unlockedCities.includes(c))) return null;
+  return eff;
 }
 function baseAssignment(app) {
   const out = {};
@@ -214,10 +218,12 @@ test('名额已满后不再限制人数，只能留在本府的人也算数', ()
 test('兼项的人同时算进两类名额', () => {
   const app = loadApp().app;
   app.state.ruleChecked.quota = true;
-  // 默认布局下苏州制作 11、探险 10，两个数里都有钟馗（制作 + 探险）：两格都已满足，谁都不用动
-  app.state.quotas = { suzhou: { 制作: 11, 探险: 10 } };
+  // 苏州的「制作」「探险」两格人数都包含钟馗（制作 + 探险）：两格都已满足，谁都不用动
   const base = baseAssignment(app);
   assert.equal(base['钟馗'], 'suzhou');
+  assert.ok((app.NODES['钟馗'].cats || []).includes('制作') && (app.NODES['钟馗'].cats || []).includes('探险'));
+  const count = cat => Object.keys(app.NODES).filter(n => base[n] === 'suzhou' && (app.NODES[n].cats || []).includes(cat)).length;
+  app.state.quotas = { suzhou: { 制作: count('制作'), 探险: count('探险') } };
   assert.deepEqual(plain(app.computeRuleAssignment()), plain(base));
 });
 
@@ -611,7 +617,7 @@ test('其他地点页：页签只有 6 个地点，CITY_OF 仍含全部 14 个�
   assert.deepEqual(plain(app.CITIES.map(v => v.id)), ['jimingshan', 'jiangning', 'baixue', 'zongying', 'longgong', 'yezi']);
   assert.equal(Object.keys(app.CITY_OF).length, 258);
   assert.equal(app.CITY_OF['李煜'], 'yingtian');
-  assert.equal(app.CITY_OF['龙女'], 'longgong');
+  assert.equal(app.CITY_OF['龙女'], 'hangzhou');   // 默认分配只按 8 个州府：原属龙宫的龙女已并入杭州
   assert.equal(Object.keys(app.ALL_CITY_BY_ID).length, 14);
   assert.equal(app.ALL_CITY_BY_ID['longgong'].meta.name, '龙宫');
   // 应天的人暂住龙宫：在龙宫页的当前名单里能看到他（原属仍是应天）
@@ -639,8 +645,9 @@ test('分卷总览：14 地点、人数合计 258、已入住/已拥有/暂住�
   assert.equal(rows.length, 14);
   const byId = Object.fromEntries(rows.map(r => [r.id, r]));
   assert.equal(byId.yingtian.count, app.BASE_EIGHT_VOLS.find(v => v.id === 'yingtian').figures.length);
-  assert.equal(byId.longgong.count, 6);
-  assert.equal(byId.zongying.count, 0);
+  // 默认分配只按 8 个州府：6 个其他地点默认都没有居民
+  ['jimingshan', 'jiangning', 'baixue', 'zongying', 'longgong', 'yezi'].forEach(id => assert.equal(byId[id].count, 0, `${id} 默认应为 0 人`));
+  assert.equal(data.groups[0].rows.reduce((sum, r) => sum + r.count, 0), 258);
   assert.equal(data.totals.count, 258);
   assert.equal(data.totals.lived, 2);
   assert.equal(data.totals.owned, 2);
@@ -695,7 +702,8 @@ function activePriorityRules(app, order, checked) {
 
 test('预设整理：默认分配 / 初期开荒 / 中后期八府 的规则组合', () => {
   const app = loadApp().app;
-  assert.deepEqual(plain(activePriorityRules(app, app.RULE_ORDER_DEFAULT, app.RULE_CHECKED_DEFAULT)), ['unique', 'building', 'statue', 'specialty', 'relation', 'history']);
+  assert.deepEqual(plain(activePriorityRules(app, app.RULE_ORDER_DEFAULT, app.RULE_CHECKED_DEFAULT)), ['unique', 'unlocked', 'building', 'statue', 'specialty', 'relation', 'history']);
+  assert.equal(app.RULE_CHECKED_DEFAULT.unlocked, true);
   assert.equal(app.isCuratedRuleset(app.RULE_ORDER_DEFAULT, app.RULE_CHECKED_DEFAULT), true);
   // 初期开荒：去掉雕像与地标，只勾应天 / 苏州
   assert.deepEqual(plain(activePriorityRules(app, app.EARLY_ORDER, app.EARLY_CHECKED)), ['unique', 'owned', 'unlocked', 'building', 'dev', 'relation', 'history']);
@@ -736,7 +744,8 @@ test('预设按钮：填入草稿并可识别当前预设，不改上限 / 配�
   app.applyPresetDraft('default');
   assert.equal(app.presetDraftName(), 'default');
   assert.equal(app.state.ruleChecked.quota, false);
-  assert.deepEqual(plain(app.state.unlockedCities), ['yingtian', 'suzhou']);
+  assert.equal(app.state.ruleChecked.unlocked, true);
+  assert.deepEqual(plain(app.state.unlockedCities), plain(app.PREF_CITY_IDS));
   // 改动任意一项后不再匹配预设
   app.state.ruleChecked.statue = false;
   assert.equal(app.presetDraftName(), null);
@@ -786,11 +795,11 @@ test('全部规则取消勾选时点「按当前规则重排」：自动切回�
     if (id === 'caps' || id === 'quota') return false;
     return !!app.state.ruleChecked[id];
   });
-  assert.deepEqual(plain(active), ['unique', 'building', 'statue', 'specialty', 'relation', 'history']);
+  assert.deepEqual(plain(active), ['unique', 'unlocked', 'building', 'statue', 'specialty', 'relation', 'history']);
   // 已填但未生效的上限 / 配额数值清掉，避免默认预设里勾着的「各府入住上限」突然生效
   assert.deepEqual(plain(app.state.cityCaps), {});
   assert.deepEqual(plain(app.state.quotas), {});
-  assert.deepEqual(plain(app.state.unlockedCities), ['yingtian', 'suzhou']);
+  assert.deepEqual(plain(app.state.unlockedCities), plain(app.PREF_CITY_IDS));
   // 只要还勾着一条可选规则，就不自动改草稿
   app.state.ruleChecked = Object.assign({}, app.state.ruleChecked, { owned: true });
   app.state.cityCaps = { suzhou: 20 };
@@ -817,4 +826,51 @@ test('规则分组：不受排序影响的规则统一放「必选与硬性条�
   assert.deepEqual(plain(all.slice().sort()), ['balance', 'building', 'caps', 'dev', 'history', 'owned', 'quota', 'relation', 'specialty', 'statue', 'unlocked', 'unique'].sort());
   // 面板不再生成拖动排序手柄
   assert.doesNotMatch(app.RULES_HTML, /data-rule-drag/);
+});
+
+
+test('默认分配只按 8 个州府：258 人全在 8 州府，其他 6 个地点默认空', () => {
+  const app = loadApp().app;
+  const pref = new Set(app.PREF_CITY_IDS);
+  let inPref = 0, outside = 0;
+  app.BASE_EIGHT_VOLS.forEach(v => { if (pref.has(v.id)) inPref += v.figures.length; else outside += v.figures.length; });
+  assert.equal(inPref, 258);
+  assert.equal(outside, 0);
+  const asg = plain(app.computeRuleAssignment());
+  assert.equal(Object.values(asg).every(c => pref.has(c)), true);
+  // 原来在其他地点的 15 位居民已并入 8 州府
+  assert.equal(app.BASE_CITY_OF['龙女'], 'hangzhou');
+  assert.equal(app.BASE_CITY_OF['汤姑'], 'suzhou');
+  assert.equal(app.BASE_CITY_OF['包拯'], 'ningbo');
+  // 默认分配预设勾选「限定分配州府」且只勾 8 个州府
+  assert.equal(app.state.ruleChecked.unlocked, true);
+  assert.deepEqual(plain(app.state.unlockedCities), plain(app.PREF_CITY_IDS));
+  assert.equal(app.isCuratedRuleset(app.state.ruleOrder, app.state.ruleChecked), true);
+  // 规则名改为「限定分配州府」
+  assert.match(app.RULES_HTML, /<b>限定分配州府<\/b>/);
+  assert.doesNotMatch(app.RULES_HTML, /已解锁州府/);
+});
+
+test('限定分配州府：勾选后只在勾选的地点分配，取消勾选不限制；旧默认精调存档自动迁移', () => {
+  // 只勾 2 个州府：全员只落在应天 / 苏州
+  const app = loadApp().app;
+  app.state.unlockedCities = ['yingtian', 'suzhou'];
+  const asg = plain(app.computeRuleAssignment());
+  assert.ok(Object.values(asg).every(c => c === 'yingtian' || c === 'suzhou'));
+  // 改过限定列表后不再是默认精调
+  assert.equal(app.isCuratedRuleset(app.state.ruleOrder, app.state.ruleChecked), false);
+  // 取消勾选「限定分配州府」：不限制，建筑限定在鸡鸣山的人回到其他地点
+  const b = loadApp().app;
+  b.state.ruleChecked.unlocked = false;
+  const asg2 = plain(b.computeRuleAssignment());
+  assert.equal(asg2['郭天问'], 'jimingshan');
+  assert.equal(asg2['红鸾'], 'jimingshan');
+  assert.equal(b.isCuratedRuleset(b.state.ruleOrder, b.state.ruleChecked), false);
+  // 旧版（v3）默认精调存档：unlocked 未勾 → 自动迁移为勾上并限定 8 个州府
+  const oldChecked = {unique:true, owned:false, unlocked:false, quota:false, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true, caps:true};
+  const { app: legacy } = loadApp({ storage: { jnbj_ruleset_v1: JSON.stringify({ version: 3, order: app.RULE_ORDER_DEFAULT, checked: oldChecked, unlocked: ['yingtian','suzhou'], caps: {}, quotas: {}, applied: false }) } });
+  assert.equal(legacy.state.ruleChecked.unlocked, true);
+  assert.deepEqual(plain(legacy.state.unlockedCities), plain(legacy.PREF_CITY_IDS));
+  assert.equal(legacy.presetDraftName(), 'default');
+  assert.equal(legacy.isCuratedRuleset(legacy.state.ruleOrder, legacy.state.ruleChecked), true);
 });

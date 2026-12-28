@@ -43,8 +43,11 @@ EDGES.forEach(e => {
   (NODE_EDGES[e.b] = NODE_EDGES[e.b] || []).push(e);
 });
 const RULE_META = window.RULE_META || {allowed:{}, statueCities:{}, toushi:[]};
-const CURATED_ORDER = ['unique','building','statue','specialty','relation','history'];
-const CURATED_CHECKED = {unique:true, owned:false, unlocked:false, caps:true, quota:false, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true};
+// 8 个州府（应天…宁波），不含鸡鸣山与江宁县等 5 处其他地点：默认分配与中后期八府的「限定分配州府」默认列表
+const PREF_CITY_IDS = ((MODE_BY_ID.eight && MODE_BY_ID.eight.volumes) || []).map(c => c.id);
+// 默认精调：限定分配州府只勾 8 个州府 + 建筑 / 雕像 / 特色 / 关系 / 历史
+const CURATED_ORDER = ['unique','unlocked','building','statue','specialty','relation','history'];
+const CURATED_CHECKED = {unique:true, owned:false, unlocked:true, caps:true, quota:false, building:true, rare:true, toushi:true, dev:false, balance:false, statue:true, specialty:true, relation:true, history:true};
 // quota 排在天赋规则之前：最少人数默认先被保证，谁来补由后面的规则决定
 const RULE_ORDER_DEFAULT = ['unique','owned','unlocked','quota','building','dev','balance','statue','specialty','relation','history','caps'];
 const RULE_CHECK_IDS = RULE_ORDER_DEFAULT.concat(['rare','toushi']);
@@ -52,9 +55,7 @@ const RULE_CHECKED_DEFAULT = Object.assign({}, CURATED_CHECKED);
 const EARLY_ORDER = ['unique','owned','unlocked','quota','building','dev','balance','statue','relation','specialty','history','caps'];
 // 初期开荒：只排已拥有、只开应天/苏州，靠开荒发展优先集中发展；不勾「雕像与地标优先」
 const EARLY_CHECKED = {unique:true, owned:true, unlocked:true, caps:true, quota:false, building:true, rare:true, toushi:true, dev:true, balance:false, statue:false, relation:true, specialty:false, history:true};
-const DEFAULT_UNLOCKED = ['yingtian','suzhou'];
-// 8 个州府的 id（不含鸡鸣山与江宁县等 5 处其他地点）：中后期八府预设的默认已解锁列表
-const PREF_CITY_IDS = ((MODE_BY_ID.eight && MODE_BY_ID.eight.volumes) || []).map(c => c.id);
+const DEFAULT_UNLOCKED = ['yingtian','suzhou'];   // 初期开荒预设的默认「限定分配州府」
 // 中后期八府：关系排在均衡之前（均衡只调整无关系可牵引的人）；配额与上限默认开启，不填数值即不限
 const MID_ORDER = ['unique','owned','unlocked','quota','building','dev','relation','balance','statue','specialty','history','caps'];
 const MID_CHECKED = {unique:true, owned:false, unlocked:true, caps:true, quota:true, building:true, rare:true, toushi:true, dev:false, balance:true, statue:true, specialty:true, relation:true, history:true};
@@ -74,6 +75,11 @@ function legacyRuleChecked(id, src, oldVer) {
   }
   return oldVer ? false : !!RULE_CHECKED_DEFAULT[id];
 }
+// 旧版（v<4）默认精调把「限定分配州府」留空未勾选：迁移时按新版默认（只勾 8 个州府）处理
+function legacyDefaultChecked(c) {
+  return !!c && typeof c === 'object' && c.unlocked === false &&
+    RULE_CHECK_IDS.every(id => id === 'unlocked' || !!c[id] === !!CURATED_CHECKED[id]);
+}
 function normalizeRuleOrder(arr) {
   // 只认已知规则，重复的只留第一个（重复项会让同一个条目被渲染两次）
   const a = [];
@@ -82,7 +88,7 @@ function normalizeRuleOrder(arr) {
   RULE_ORDER_DEFAULT.forEach((id, i) => { if (!a.includes(id)) a.splice(Math.min(i, a.length), 0, id); });
   return a;
 }
-const RULE_NAMES = {unique:'唯一归属', owned:'仅按已拥有分配', unlocked:'已解锁州府优先', building:'天赋建筑与特殊去重', rare:'稀有建筑优先', toushi:'投食槽类特殊去重', dev:'开荒发展优先', balance:'州府均衡与人才补缺', statue:'雕像与地标优先', specialty:'州府特色优先', relation:'人物关系尽量同府', history:'历史与故事补齐', caps:'各府入住上限', quota:'天赋配额'};
+const RULE_NAMES = {unique:'唯一归属', owned:'仅按已拥有分配', unlocked:'限定分配州府', building:'天赋建筑与特殊去重', rare:'稀有建筑优先', toushi:'投食槽类特殊去重', dev:'开荒发展优先', balance:'州府均衡与人才补缺', statue:'雕像与地标优先', specialty:'州府特色优先', relation:'人物关系尽量同府', history:'历史与故事补齐', caps:'各府入住上限', quota:'天赋配额'};
 // 天赋类别：配额表与各府「天赋统计」共用同一套归类
 const STAT_ATTRS = [['农务','农务'],['建造','建造'],['制作','制作'],['理财','理财'],['探险','探险']];
 const STAT_EXTRA = [['通用','通用'],['特殊','特殊']];
@@ -139,7 +145,7 @@ const state = {
   drawerStack: [],
   ruleOrder: RULE_ORDER_DEFAULT.slice(),
   ruleChecked: Object.assign({}, RULE_CHECKED_DEFAULT),
-  unlockedCities: DEFAULT_UNLOCKED.slice(),
+  unlockedCities: PREF_CITY_IDS.slice(),
   cityCaps: {},
   quotas: {},
   appliedOrder: null,
@@ -208,6 +214,17 @@ try {
     if (state.rulesApplied && !state.appliedUnlocked) state.appliedUnlocked = state.unlockedCities.slice();
     if (state.rulesApplied && !state.appliedCaps) state.appliedCaps = Object.assign({}, state.cityCaps);
     if (state.rulesApplied && !state.appliedQuotas) state.appliedQuotas = Object.assign({}, state.quotas);
+    // v4 迁移：旧默认精调（限定分配州府未勾）→ 新默认（只勾 8 个州府）
+    if (!r.version || r.version < 4) {
+      if (legacyDefaultChecked(state.ruleChecked)) {
+        state.ruleChecked.unlocked = true;
+        state.unlockedCities = PREF_CITY_IDS.slice();
+      }
+      if (legacyDefaultChecked(state.appliedChecked)) {
+        state.appliedChecked.unlocked = true;
+        state.appliedUnlocked = PREF_CITY_IDS.slice();
+      }
+    }
   }
 } catch (e) {}
 try { state.showLabels = localStorage.getItem('jnbj_labels_v1') !== '0'; } catch (e) {}
@@ -217,7 +234,7 @@ function saveShowLabels() {
 function saveRuleset() {
   try {
     localStorage.setItem(RULESET_KEY, JSON.stringify({
-      version: 3,
+      version: 4,
       order: state.ruleOrder, checked: state.ruleChecked, applied: state.rulesApplied,
       unlocked: state.unlockedCities, caps: state.cityCaps, quotas: state.quotas,
       appliedOrder: state.appliedOrder, appliedChecked: state.appliedChecked,
@@ -275,7 +292,7 @@ function rulesDraftDirty() {
   if (!state.rulesApplied) {
     if (state.ruleOrder.join(',') !== RULE_ORDER_DEFAULT.join(',')) return true;
     if (RULE_CHECK_IDS.some(id => (!!state.ruleChecked[id]) !== (!!RULE_CHECKED_DEFAULT[id]))) return true;
-    if (state.ruleChecked.unlocked && state.unlockedCities.slice().sort().join(',') !== DEFAULT_UNLOCKED.slice().sort().join(',')) return true;
+    if (state.ruleChecked.unlocked && state.unlockedCities.slice().sort().join(',') !== PREF_CITY_IDS.slice().sort().join(',')) return true;
     if (capsKey(state.cityCaps) !== '') return true;
     if (quotasKey(state.quotas) !== quotasKey({})) return true;
     return false;
@@ -296,27 +313,33 @@ function isDefaultRuleset(order, checked) {
 // 入住上限与天赋配额是叠加在各规则之上的条件：不参与「默认精调分配」的判定，也不列进「生效优先级」
 const OVERLAY_RULE_IDS = ['caps', 'quota'];
 const PRIORITY_RULE_IDS = RULE_CHECK_IDS.filter(id => !OVERLAY_RULE_IDS.includes(id));
-function isCuratedRuleset(order, checked) {
+function isCuratedRuleset(order, checked, unlocked) {
   const active = order.filter(id => id === 'unique' || (!OVERLAY_RULE_IDS.includes(id) && isRuleEnabled(checked, id)));
-  return active.join(',') === CURATED_ORDER.join(',') &&
-    PRIORITY_RULE_IDS.every(id => !!checked[id] === !!CURATED_CHECKED[id]);
+  if (active.join(',') !== CURATED_ORDER.join(',')) return false;
+  if (!PRIORITY_RULE_IDS.every(id => !!checked[id] === !!CURATED_CHECKED[id])) return false;
+  // 默认精调的「限定分配州府」固定只勾 8 个州府；改过勾选就不是默认精调
+  if (checked.unlocked) {
+    const list = unlocked || (typeof state !== 'undefined' ? state.unlockedCities : null) || [];
+    if (list.length !== PREF_CITY_IDS.length || !PREF_CITY_IDS.every(id => list.includes(id))) return false;
+  }
+  return true;
 }
 const PRESET_DEFS = {
-  default: { order: RULE_ORDER_DEFAULT, checked: RULE_CHECKED_DEFAULT, unlocked: DEFAULT_UNLOCKED },
+  default: { order: RULE_ORDER_DEFAULT, checked: RULE_CHECKED_DEFAULT, unlocked: PREF_CITY_IDS },
   early: { order: EARLY_ORDER, checked: EARLY_CHECKED, unlocked: DEFAULT_UNLOCKED },
   mid: { order: MID_ORDER, checked: MID_CHECKED, unlocked: PREF_CITY_IDS },
 };
-// 当前草稿与哪套预设一致（用于预设按钮高亮）；默认分配看 order + checked 即可（已解锁州府未勾选，不生效）
+// 当前草稿与哪套预设一致（用于预设按钮高亮）
 function presetDraftName() {
   const sameOrder = o => state.ruleOrder.join(',') === o.join(',');
   const sameChecked = c => RULE_CHECK_IDS.every(id => !!state.ruleChecked[id] === !!c[id]);
   const sameUnlocked = ids => state.unlockedCities.slice().sort().join(',') === ids.slice().sort().join(',');
-  if (sameOrder(PRESET_DEFS.default.order) && sameChecked(PRESET_DEFS.default.checked)) return 'default';
+  if (sameOrder(PRESET_DEFS.default.order) && sameChecked(PRESET_DEFS.default.checked) && sameUnlocked(PRESET_DEFS.default.unlocked)) return 'default';
   if (sameOrder(PRESET_DEFS.early.order) && sameChecked(PRESET_DEFS.early.checked) && sameUnlocked(PRESET_DEFS.early.unlocked)) return 'early';
   if (sameOrder(PRESET_DEFS.mid.order) && sameChecked(PRESET_DEFS.mid.checked) && sameUnlocked(PRESET_DEFS.mid.unlocked)) return 'mid';
   return null;
 }
-// 预设只填规则草稿（勾选、顺序、已解锁州府），上限 / 配额数值保留；仍需点「按当前规则重排」生效
+// 预设只填规则草稿（勾选、顺序、限定分配州府），上限 / 配额数值保留；仍需点「按当前规则重排」生效
 function applyPresetDraft(name) {
   const def = PRESET_DEFS[name];
   if (!def) return;
@@ -349,14 +372,14 @@ function rebuildAppliedVolumes() {
   if (!(state.rulesApplied && state.appliedOrder && state.appliedChecked)) { customEightVols = null; return false; }
   const overlayOff = !Object.keys(effectiveCaps(state.appliedCaps, state.appliedChecked)).length &&
     !Object.keys(effectiveQuotas(state.appliedQuotas, state.appliedChecked)).length;
-  if (isCuratedRuleset(state.appliedOrder, state.appliedChecked) && overlayOff) {
+  if (isCuratedRuleset(state.appliedOrder, state.appliedChecked, state.appliedUnlocked || state.unlockedCities) && overlayOff) {
     customEightVols = null;
     return false;
   }
   const draftOrder = state.ruleOrder, draftChecked = state.ruleChecked, draftUnlocked = state.unlockedCities, draftCaps = state.cityCaps, draftQuotas = state.quotas;
   state.ruleOrder = state.appliedOrder.slice();
   state.ruleChecked = Object.assign({}, state.appliedChecked, {unique: true});
-  state.unlockedCities = (state.appliedUnlocked || DEFAULT_UNLOCKED).slice();
+  state.unlockedCities = (state.appliedUnlocked || PREF_CITY_IDS).slice();
   state.cityCaps = Object.assign({}, state.appliedCaps || {});
   state.quotas = Object.assign({}, state.appliedQuotas || {});
   customEightVols = buildCustomEightVolumes(computeRuleAssignment());
@@ -836,13 +859,13 @@ function resetRulesDraft() {
   if (state.rulesApplied && state.appliedOrder && state.appliedChecked) {
     state.ruleOrder = state.appliedOrder.slice();
     state.ruleChecked = Object.assign({unique: true}, state.appliedChecked);
-    state.unlockedCities = (state.appliedUnlocked || DEFAULT_UNLOCKED).slice();
+    state.unlockedCities = (state.appliedUnlocked || PREF_CITY_IDS).slice();
     state.cityCaps = Object.assign({}, state.appliedCaps || {});
     state.quotas = Object.assign({}, state.appliedQuotas || {});
   } else {
     state.ruleOrder = RULE_ORDER_DEFAULT.slice();
     state.ruleChecked = Object.assign({}, RULE_CHECKED_DEFAULT);
-    state.unlockedCities = DEFAULT_UNLOCKED.slice();
+    state.unlockedCities = PREF_CITY_IDS.slice();
     state.cityCaps = {};
     state.quotas = {};
   }
@@ -1043,7 +1066,7 @@ function renderDataModal() {
       <button type="button" class="rule-btn ghost" id="dataImportBtn">导入 JSON</button>
     </div>
     <input type="file" id="dataImportFile" accept="application/json,.json" hidden>
-    <div class="data-msg" id="dataMsg">导出的文件包含：入住/拥有名单、暂住州府、规则勾选与排序、关系名称开关、上次所在视图。</div>
+    <div class="data-msg" id="dataMsg">导出的文件包含：入住/拥有名单、暂住地点、规则勾选与顺序、关系名称开关、上次所在视图。</div>
   </div>`;
   const fileInput = $('#dataImportFile');
   if (fileInput) fileInput.addEventListener('change', handleDataFileChange);
@@ -1101,7 +1124,7 @@ function normalizeImportedRuleset(r) {
       else checked[id] = !!CURATED_CHECKED[id];
     });
   }
-  const unlocked = Array.isArray(r.unlocked) ? r.unlocked.filter(c => EIGHT_CITY_IDS.includes(c)) : DEFAULT_UNLOCKED.slice();
+  let unlocked = Array.isArray(r.unlocked) ? r.unlocked.filter(c => EIGHT_CITY_IDS.includes(c)) : PREF_CITY_IDS.slice();
   let appliedUnlocked = null;
   if (Array.isArray(r.appliedUnlocked)) appliedUnlocked = r.appliedUnlocked.filter(c => EIGHT_CITY_IDS.includes(c));
   else if (r.applied) appliedUnlocked = unlocked.slice();
@@ -1136,6 +1159,9 @@ function normalizeImportedRuleset(r) {
     appliedOrder = order.slice();
     appliedChecked = Object.assign({}, checked);
   }
+  // 旧版默认精调（限定分配州府未勾）迁移为只勾 8 个州府
+  if (legacyDefaultChecked(checked)) { checked.unlocked = true; unlocked = PREF_CITY_IDS.slice(); }
+  if (appliedChecked && legacyDefaultChecked(appliedChecked)) { appliedChecked.unlocked = true; appliedUnlocked = PREF_CITY_IDS.slice(); }
   return {order, checked, unlocked, appliedUnlocked, caps, appliedCaps, quotas, appliedQuotas, applied: !!r.applied, appliedOrder, appliedChecked};
 }
 function parseImportedData(obj) {
@@ -1182,7 +1208,7 @@ function applyImportedData(imp) {
   if (imp.rules) {
     state.ruleOrder = imp.rules.order;
     state.ruleChecked = imp.rules.checked;
-    state.unlockedCities = imp.rules.unlocked || DEFAULT_UNLOCKED.slice();
+    state.unlockedCities = imp.rules.unlocked || PREF_CITY_IDS.slice();
     state.cityCaps = imp.rules.caps || {};
     state.rulesApplied = imp.rules.applied;
     state.appliedOrder = imp.rules.appliedOrder || null;
@@ -1230,7 +1256,7 @@ let RULES_HTML = `<div class="rules-box">
     <ol class="rules-list">
       <li data-rule="unique"><i>1</i><b>唯一归属</b>：每人只归一处州府；独处人物归入「同府独行」。</li>
       <li data-rule="owned"><i>2</i><b>仅按已拥有分配</b>：只分配并展示已拥有角色；未拥有角色不显示，也不参与关系牵引。</li>
-      <li data-rule="unlocked"><i>3</i><b>已解锁州府优先</b>：只在下方勾选的已解锁州府内分配；若「天赋建筑与特殊去重」给出的州府都不在已解锁范围，则放宽到已解锁州府。<div class="unlock-city-list"></div></li>
+      <li data-rule="unlocked"><i>3</i><b>限定分配州府</b>：勾选后只在下方勾选的地点内分配，未勾选的地点不会分到人；取消勾选 = 不限制（全部 14 个地点都可分配）。若「天赋建筑与特殊去重」给出的州府都不在已勾选范围，则放宽到已勾选范围内分配。<div class="unlock-city-list"></div></li>
       <li data-rule="dev"><i>4</i><b>开荒发展优先</b>：建造、探险、理财类优先应天 / 苏州开局城，农务、制作次之；适合前期开地、升级、攒铜钱。会把多数人向应天 / 苏州集中，建议配合各府上限使用。</li>
       <li data-rule="building"><i>2</i><b>天赋建筑与特殊去重</b>：勾选下方子规则组合生效：
         <div class="rule-sublist">
@@ -1373,7 +1399,7 @@ function settleQuota(ctx) {
   }
 }
 
-function computeRuleAssignment() {
+function computeRuleAssignment(opts) {
   const meta = RULE_META || {};
   const allowed = meta.allowed || {};
   const rareMap = meta.rare || {};
@@ -1404,16 +1430,19 @@ function computeRuleAssignment() {
   const unlockedFirst = unlockedIdx !== -1 && (buildingIdx === -1 || unlockedIdx < buildingIdx);
   const unlockedSet = new Set((state.unlockedCities && state.unlockedCities.length) ? state.unlockedCities : cityIds);
   const allowedFor = name => {
-    if (rareOn && rareMap[name] && rareMap[name].length) return rareMap[name];
-    if (bindingOn) {
+    let eff = null;
+    if (rareOn && rareMap[name] && rareMap[name].length) eff = rareMap[name];
+    else if (bindingOn) {
       const full = rareAllowed[name] || allowed[name];
-      return full && full.length ? full : null;
+      eff = full && full.length ? full : null;
     }
-    return null;
+    // 「限定分配州府」排在建筑之前时：若建筑 / 稀有建筑限定的州府都不在限定范围，放宽到限定范围（限定优先）
+    if (eff && unlockedOn && unlockedFirst && !eff.some(c => unlockedSet.has(c))) return null;
+    return eff;
   };
 
   const canAssign = name => !(ownedOnlyOn && !state.owned.has(name));
-  // 暂住的人物在重排时固定：手动优先，建筑限定与已解锁州府对其让步
+  // 暂住的人物在重排时固定：手动优先，建筑限定与限定分配州府对其让步
   const fixedCity = name => {
     const sid = state.stays[name];
     return sid && cityIds.includes(sid) && canAssign(name) ? sid : null;
@@ -1694,7 +1723,7 @@ function computeRuleAssignment() {
       if (inter.length) {
         cands = inter;
       } else if (eff && !unlockedFirst) {
-        // 建筑 / 稀有建筑规则排在已解锁州府之前：保留建筑限定州府
+        // 建筑 / 稀有建筑规则排在限定分配州府之前：保留建筑限定州府
       } else {
         cands = cityIds.filter(c => unlockedSet.has(c));
         if (!cands.length) cands = cityIds.slice();
@@ -1702,7 +1731,7 @@ function computeRuleAssignment() {
     }
     return cands;
   };
-  const curatedBaseline = isCuratedRuleset(state.ruleOrder, state.ruleChecked);
+  const curatedBaseline = !(opts && opts.forcePasses) && isCuratedRuleset(state.ruleOrder, state.ruleChecked, state.unlockedCities);
   // 其余规则为默认精调时，只做配额要求的移动，避免全盘重排
   const quotaOnly = curatedBaseline;
   const quotaGain = (name, a, b) => quotaScore(name, a) - quotaScore(name, b);
@@ -2082,7 +2111,7 @@ function ensureDefaultRuleset() {
   if (optionalOn) return false;
   state.ruleOrder = RULE_ORDER_DEFAULT.slice();
   state.ruleChecked = Object.assign({}, RULE_CHECKED_DEFAULT);
-  state.unlockedCities = DEFAULT_UNLOCKED.slice();
+  state.unlockedCities = PREF_CITY_IDS.slice();
   state.cityCaps = {};
   state.quotas = {};
   return true;
@@ -2104,7 +2133,7 @@ function applyRuleset() {
   const nextQuotas = Object.assign({}, state.quotas);
   const effCaps = effectiveCaps(nextCaps, nextChecked);
   const hasOverlay = Object.keys(effCaps).length > 0 || Object.keys(effectiveQuotas(nextQuotas, nextChecked)).length > 0;
-  const nextCustom = (isCuratedRuleset(nextOrder, nextChecked) && !hasOverlay) ? null : buildCustomEightVolumes(computeRuleAssignment());
+  const nextCustom = (isCuratedRuleset(nextOrder, nextChecked, nextUnlocked) && !hasOverlay) ? null : buildCustomEightVolumes(computeRuleAssignment());
   if (nextCustom) {
     const overflow = capOverflowInfo(nextCustom, effCaps);
     if (overflow.over) {
@@ -2137,7 +2166,7 @@ function applyRuleset() {
 function resetRuleset() {
   state.ruleOrder = RULE_ORDER_DEFAULT.slice();
   state.ruleChecked = Object.assign({}, RULE_CHECKED_DEFAULT);
-  state.unlockedCities = DEFAULT_UNLOCKED.slice();
+  state.unlockedCities = PREF_CITY_IDS.slice();
   state.cityCaps = {};
   state.quotas = {};
   state.rulesApplied = false;
@@ -2235,7 +2264,7 @@ function quotaPanelWarnText() {
   return parts.join(' ');
 }
 function computeRulesStatusText() {
-  const appliedBase = state.rulesApplied && state.appliedOrder ? isCuratedRuleset(state.appliedOrder, state.appliedChecked) : false;
+  const appliedBase = state.rulesApplied && state.appliedOrder ? isCuratedRuleset(state.appliedOrder, state.appliedChecked, state.appliedUnlocked || state.unlockedCities) : false;
   const appliedActive = state.appliedOrder ? state.appliedOrder.filter(id => id !== 'unique' && !OVERLAY_RULE_IDS.includes(id) && isRuleEnabled(state.appliedChecked, id)) : [];
   const dirty = rulesDraftDirty();
   if (dirty) return '规则已改动，尚未应用（点击「按当前规则重排」后生效）';
@@ -2269,10 +2298,15 @@ function buildRulesHTML() {
     li.className = 'rule-item' + (on ? '' : ' is-off');
     if (id === 'unlocked') {
       const ucList = li.querySelector('.unlock-city-list');
-      if (ucList) ucList.innerHTML = BASE_EIGHT_VOLS.map(c => {
-        const ck = state.unlockedCities.includes(c.id);
-        return `<label class="unlock-city${ck ? ' is-on' : ''}"><input type="checkbox" data-unlock-city="${c.id}"${ck ? ' checked' : ''}><span>${esc(c.meta.short)}</span></label>`;
-      }).join('');
+      if (ucList) {
+        const empty = !state.unlockedCities.length;
+        ucList.innerHTML = BASE_EIGHT_VOLS.map(c => {
+          const ck = state.unlockedCities.includes(c.id);
+          return `<label class="unlock-city${ck ? ' is-on' : ''}"><input type="checkbox" data-unlock-city="${c.id}"${ck ? ' checked' : ''}><span>${esc(c.meta.short)}</span></label>`;
+        }).join('') + (!on
+          ? '<span class="unlock-note">未勾选本规则：不限制地点，全部 14 个地点都可分配</span>'
+          : (empty ? '<span class="unlock-note">未勾选任何地点：等同不限制（全部 14 个地点都可分配）</span>' : ''));
+      }
     }
     if (id === 'caps') {
       const grid = li.querySelector('.cap-grid');
@@ -2339,7 +2373,7 @@ function buildRulesHTML() {
   const presetCls = id => `preset-btn${presetNow === id ? ' is-active' : ''}`;
   const actions = document.createElement('div');
   actions.className = 'rules-actions';
-  actions.innerHTML = `<div class="rules-presets"><span>预设：</span><button type="button" class="${presetCls('default')}" data-rules-preset="default" title="默认精调：建筑限定 + 雕像/特色/关系/历史，不按拥有过滤，不限地点">默认分配（推荐）</button><button type="button" class="${presetCls('early')}" data-rules-preset="early" title="前期：只排已拥有角色，只在已解锁的应天 / 苏州开荒">初期开荒</button><button type="button" class="${presetCls('mid')}" data-rules-preset="mid" title="后期：已解锁只勾 8 个州府，关系优先 + 均衡补缺 + 天赋配额">中后期八府</button></div>
+  actions.innerHTML = `<div class="rules-presets"><span>预设：</span><button type="button" class="${presetCls('default')}" data-rules-preset="default" title="默认精调：限定分配州府只勾 8 个州府，建筑限定 + 雕像/特色/关系/历史，不按拥有过滤">默认分配（推荐）</button><button type="button" class="${presetCls('early')}" data-rules-preset="early" title="前期：只排已拥有角色，限定分配州府只勾应天 / 苏州开荒">初期开荒</button><button type="button" class="${presetCls('mid')}" data-rules-preset="mid" title="后期：限定分配州府只勾 8 个州府，关系优先 + 均衡补缺 + 天赋配额">中后期八府</button></div>
     <div class="rules-status">${status}</div>
     <div class="rules-btns">
       <button type="button" class="rule-btn ghost" id="rulesResetBtn">恢复默认分配</button>
@@ -2347,10 +2381,10 @@ function buildRulesHTML() {
     </div>
     <details class="rules-more"><summary>使用说明</summary><div class="rules-tip"><ul>
         <li><b>必选</b>：规则「唯一归属」必选，其余规则按需勾选。</li>
-        <li><b>硬性条件</b>（勾选即生效，不受排序影响）：仅按已拥有分配、已解锁州府、天赋建筑与特殊去重（建筑限定 / 稀有建筑 / 投食槽去重）、各府入住上限。</li>
+        <li><b>硬性条件</b>（勾选即生效，不受排序影响）：仅按已拥有分配、限定分配州府、天赋建筑与特殊去重（建筑限定 / 稀有建筑 / 投食槽去重）、各府入住上限。</li>
         <li><b>固定顺序</b>：其余规则按面板上的固定顺序（1 → N）依次比较；顺序由预设决定，不能拖动调整。</li>
         <li><b>暂住</b>：暂住人物重排时固定在暂住地点，计入该府人数和配额名额。</li>
-        <li><b>预设</b>：填入规则勾选、顺序与已解锁州府；已填的上限 / 配额数值保留（未勾选时不生效）；「恢复默认分配」才清空已填数值。</li>
+        <li><b>预设</b>：填入规则勾选、顺序与限定分配州府；已填的上限 / 配额数值保留（未勾选时不生效）；「恢复默认分配」才清空已填数值。</li>
         <li><b>全部不勾</b>：点「按当前规则重排」会自动切回「默认分配」预设并勾选其规则（清空已填上限 / 配额）；重排后重新打开本面板即可查看当前勾选。</li>
       </ul></div></details>`;
   box.appendChild(actions);
@@ -2505,7 +2539,7 @@ function renderPoster() {
 
   if (state.mode !== 'all') html += statsHTML(city, currentNames);
   if (isEight && inNames.length) html += renderStaySectionHTML(city, inNames);
-  if (isEight && !total) html += '<p class="sec-empty rule-empty-tip">当前规则下该州府暂无居民；可调整勾选/排序后重新重排。</p>';
+  if (isEight && !total) html += '<p class="sec-empty rule-empty-tip">当前规则下该地点暂无居民；可调整规则勾选，或在人物详情里暂住到此后重新重排。</p>';
 
   city.sections.forEach((sec, si) => {
     const visMembers = isEight ? sec.members.filter(n => !outSet.has(n)) : sec.members;
